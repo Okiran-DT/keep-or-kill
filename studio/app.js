@@ -62,9 +62,92 @@ function segments(x,y,w,h,colors){
  const gap=5,bar=(w-gap*(colors.length-1))/colors.length;
  return colors.map((c,i)=>stripe(x+i*(bar+gap),y,bar,h,c,4)).join("");
 }
+// Viewer-only content. The agent prompt, workspace and clock are independent.
+let briefPage=0;
+const icons={
+ mug:'<path d="M18 31h60v34q0 19-19 19H37Q18 84 18 65zM78 39h6a13 13 0 0 1 0 26h-6M34 20l-3-9m19 9-3-9m19 9-3-9"/><path d="M39 66l7-20h5l6 20z" fill="#e0914c"/>',
+ clock:'<circle cx="50" cy="50" r="38"/><path d="M50 23v29l18 9"/>',
+ music:'<path d="M32 72V29l47-13v44M32 41l47-13"/><ellipse cx="21" cy="76" rx="12" ry="9"/><ellipse cx="68" cy="64" rx="12" ry="9"/>',
+ folder:'<path d="M9 81V21h31l12 12h39v48zM9 46h82M36 62h28"/>',
+ list:'<rect x="15" y="11" width="70" height="78" rx="8"/><path d="M29 31h4m11 0h27M29 50h4m11 0h27M29 69h4m11 0h27"/>',
+ search:'<circle cx="42" cy="42" r="29"/><path d="M64 64l24 24M30 43l9 9 15-19"/>',
+ code:'<path d="M28 28L7 50l21 22m44 0 21-22-21-22M59 13L41 87"/>',
+ flag:'<path d="M22 90V10l64 25-64 24M11 90h24"/>',
+ film:'<rect x="8" y="19" width="84" height="62" rx="6"/><path d="M41 36v28l24-14zM21 19v62m58-62v62"/>',
+ picture:'<rect x="8" y="15" width="84" height="70" rx="6"/><circle cx="65" cy="35" r="8"/><path d="M10 70l22-24 23 22 14-12 21 20"/>',
+ wave:'<path d="M9 44v12m13-23v34m14-54v74m14-59v44m14-51v58m14-42v26m13-19v12"/>'
+};
+function briefLines(value,limit){
+ const words=value.split(" ");
+ if(value.length<=limit)return [value];
+ let best=1;
+ for(let i=1;i<words.length;i++){
+  const width=j=>Math.max(words.slice(0,j).join(" ").length,words.slice(j).join(" ").length);
+  if(width(i)<width(best))best=i;
+ }
+ return [words.slice(0,best).join(" "),words.slice(best).join(" ")];
+}
+function drawBrief(){
+ const ch=info.challenges[mode],b=info.briefs[mode],v=tall,w=v?540:1280,c=w/2,p=v?36:54;
+ const count=ch.labels.length;
+ let s=frame(v,ch.title+"  /  "+ch.tier,briefPage===1?"THE JOB   01 / 02":"THE CHECKS   02 / 02");
+ const icon=(x,y,size)=>'<g transform="translate('+(x-size/2)+' '+(y-size/2)+') scale('+size/100+')" fill="none" stroke="'+brightCopper+'" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">'+icons[b.icon]+'</g>';
+ if(briefPage===1){
+  const lines=briefLines(b.headline,v?18:32);
+  lines.forEach((line,i)=>s+=display(c-4,(v?250:230)+(i-(lines.length-1)/2)*(v?74:91),line.toUpperCase(),v?51:64,white,"middle",w-110,-7));
+  const y=v?470:409;
+  s+=rect(p,y-(v?108:92),w-2*p,v?216:184,slate)+rect(p,y-(v?108:92),w-2*p,4,copper);
+  if(v){
+   s+=circle(c,y-106,50,navy)+icon(c,y-106,70);
+   s+=display(c,y-9,b.left,44,white,"middle",425);
+   s+=display(c,y+90,b.right,50,brightCopper,"middle",425);
+   s+='<path d="M270 478v22m-9-9 9 9 9-9" fill="none" stroke="'+grey+'" stroke-width="4"/>';
+  }else{
+   s+=display(304,y+30,b.left,77,white,"middle",425);
+   s+=icon(c,y-18,102)+'<path d="M618 462h44m-11-11 11 11-11 11" fill="none" stroke="'+grey+'" stroke-width="5"/>';
+   s+=display(976,y+30,b.right,77,brightCopper,"middle",425);
+  }
+  const caption=briefLines(b.goal,v?30:86);
+  caption.forEach((line,i)=>s+=tag(c,(v?653:582)+i*36,line,v?23:31,white,"middle",w-92));
+  s+=tag(c,v?806:666,"ONE PROMPT   /   "+count+(count===1?" CHECK":" CHECKS"),v?16:21,brightCopper);
+ }else{
+  s+=display(c-4,v?220:187,"WHAT HAS TO WORK?",v?48:74,white,"middle",w-110,-7);
+  const cols=!v&&count>4?2:1,rows=Math.ceil(count/cols),step=Math.min(v?74:90,(v?450:337)/rows);
+  const width=cols===2?570:v?468:875;
+  b.checks.forEach((label,i)=>{
+   const lonely=i===count-1&&count%2===1;
+   const x=cols===1||lonely?c-width/2:p+(i%2)*602;
+   const mid=(v?469:381)+(Math.floor(i/cols)-(rows-1)/2)*step;
+   s+=rect(x,mid-step/2+3,width,step-6,slate)+rect(x,mid-step/2+3,4,step-6,copper);
+   s+=tag(x+34,mid+7,String(i+1).padStart(2,"0"),v?18:21,brightCopper);
+   s+=tag(x+69,mid+9,label,v?23:28,white,"start",width-86);
+  });
+  if(count===1){
+   s+=icon(c,v?327:270,v?115:95);
+   briefLines(b.cue,v?33:70).forEach((line,i)=>s+=tag(c,(v?586:486)+i*34,line,v?22:25,grey,"middle",w-105));
+  }
+  const y=v?723:574;
+  s+=stripe(p,y,w-2*p,80,brightCopper,16);
+  s+=display(c-3,y+58,count+" / "+count+" FOR KEEP",46,navy,"middle",w-135,-7);
+  s+=tag(c,y+110,"ANY MISSED CHECK EARNS KILL",v?15:18,white);
+ }
+ paint(s,v);
+}
+function showBrief(page){
+ if(!info||busy||since||comparing)return;
+ briefPage=page;
+ sync();
+}
+$("brief").onclick=()=>showBrief(1);
+$("brief-prev").onclick=()=>showBrief(1);
+$("brief-next").onclick=()=>showBrief(briefPage===1?2:0);
+$("brief-exit").onclick=()=>showBrief(0);
+$("brief-copy").onclick=()=>copy(info.briefs[mode].cue);
+
 function draw(){
  if(!info)return;
  if(comparing)return drawCompare();
+ if(briefPage)return drawBrief();
  const w=tall?540:1280,ch=info.challenges[mode],items=ch.labels,n=items.length;
  const shown=result?result.checks.slice(0,reveal):[],passed=shown.filter(v=>v.passed).length,done=shown.length===n;
  const color=done?(passed===n?green:red):brightCopper,status=done?"FINAL":busy?"CHECKING":since?"LIVE":elapsed?"STOPPED":"READY";
@@ -378,6 +461,14 @@ function syncCompareContenders({swap=false,reset=false}={}){
 }
 function sync(){
  $("mode").value=mode;
+ $("brief-panel").hidden=!briefPage;
+ $("run-actions").hidden=$("run-controls").hidden=!!briefPage;
+ $("brief").disabled=busy||!!since;
+ if(briefPage){
+  $("brief-cue").textContent=info.briefs[mode].cue;
+  $("brief-prev").disabled=briefPage===1;
+  $("brief-next").textContent=briefPage===1?"The checks →":"Back to run";
+ }
  if(!comparing)$("png").disabled=false;
  $("single-panel").hidden=comparing;
  $("compare-panel").hidden=!comparing;
@@ -398,9 +489,9 @@ function sync(){
  $("wide").classList.toggle("selected",!tall);$("tall").classList.toggle("selected",tall);
  document.body.classList.toggle("portrait",comparing?cmpFmt==="short":tall);draw();
 }
-function reset(id=""){run=id;elapsed=since=reveal=0;result=null;sync()}
+function reset(id=""){briefPage=0;run=id;elapsed=since=reveal=0;result=null;sync()}
 function timer(){
- if(!run||busy)return;
+ if(!run||busy||briefPage)return;
  if(since){elapsed=ms();since=0}else{since=performance.now();result=null}
  sync();
 }
@@ -574,7 +665,7 @@ $("png").onclick=()=>{
  source.setAttribute("width",w);source.setAttribute("height",h);
  const [ra,rb]=comparing&&!ranked?cmpPair():[null,null];
  const slug=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"model";
- const filename=comparing&&ranked?`${$("cmp-mode").value}-ranked-${selectedRuns.length}-${tag}.png`:
+ const filename=!comparing&&briefPage?mode+"-brief-"+briefPage+"-"+tag+".png":comparing&&ranked?`${$("cmp-mode").value}-ranked-${selectedRuns.length}-${tag}.png`:
   ra&&rb?`${$("cmp-mode").value}-${slug(ra.Model)}-vs-${slug(rb.Model)}-${tag}.png`:(run||"keep-or-kill")+"-"+tag+".png";
  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(source)],{type:"image/svg+xml"})),im=new Image();
  im.onload=()=>{
@@ -590,7 +681,7 @@ $("compare").onclick=async()=>{
  if(!comparing){
   const rows=await api("board");
   if(busy||since)return;
-  boardRows=rows;comparing=true;syncCompareSelectors();
+  briefPage=0;boardRows=rows;comparing=true;syncCompareSelectors();
  }else comparing=false;
  sync();
 };
@@ -631,6 +722,14 @@ document.onkeydown=e=>{
  if(dialog.open||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
  if(e.key==="Escape"&&document.body.classList.contains("air"))return air();
  if(!document.body.classList.contains("air")&&["INPUT","SELECT"].includes(e.target.tagName))return;
+ if(!comparing&&e.code==="KeyB"){showBrief(briefPage?0:1);return}
+ if(briefPage){
+  if(e.code==="Space"||e.code==="ArrowRight"){e.preventDefault();showBrief(briefPage===1?2:0)}
+  if(e.code==="ArrowLeft")showBrief(1);
+  if(e.code==="Escape")showBrief(0);
+  if(e.code==="KeyF")air();
+  return;
+ }
  if(!comparing&&e.code==="Space"){e.preventDefault();timer()}
  if(!comparing&&e.code==="KeyV")$("verify").click();
  if(e.code==="KeyF")air();

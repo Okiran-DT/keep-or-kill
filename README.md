@@ -73,6 +73,12 @@ Extract the entire ZIP. On Windows double-click **Launch Studio.cmd**. On macOS 
 
 ### Recording controls and results
 
+Select any challenge and click **Viewer brief** or press **B**. Show **The job** for the everyday example, then **The checks** for the scoring rules. Use **F** for On air, arrow keys to move between cards and **B** to return to the run. Exit full screen with **Esc**. The timer stays stopped during the brief. You can export either card as a PNG in YouTube or Shorts format before creating a run.
+
+Read the presenter cue in the sidebar before filming. **Copy cue** is for your script. Use **Copy prompt** on the run screen for the agent. The brief explains the challenge and has no effect on the benchmark revision, prompt or grading.
+
+[Gauntlet viewer brief](docs/Viewer-Studio.png) · [What gets checked](docs/Viewer-Checks.png)
+
 - Open **Compare** to choose **Head-to-Head (2)** or **Ranked Scoreboard (3–6)** using saved `leaderboard.csv` runs. First passes and the current grader are selected by default. Only distinct runs with matching challenge, starting files, grader revision and check count can compete. Pick contenders, choose **YouTube** (`1920 × 1080`), **X Card** (`1600 × 900`), or **Shorts** (`1080 × 1920`), then click **Export PNG** or **Copy X draft**.
 - **Ranked Scoreboard** preselects up to six distinct models in newest-saved order. Uncheck one to replace it. If several compatible groups exist, select the grader and starting files first. Changing filters or refreshing resets the lineup. KEEP runs rank by fastest time. KILL runs follow in descending order of checks passed, then fastest time. Exact ties share a place. If every model fails, the board reports NO KEEP. The X draft uses + for follow-up prompts and leaves the result on its own final line.
 - **Reset timer** clears elapsed time and the unsaved verdict after confirmation. It preserves the files and saved results. Use **New run** to start from clean files.

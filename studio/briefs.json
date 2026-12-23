@@ -1,0 +1,344 @@
+{
+  "ripple": {
+    "headline": "Can you change time without changing the clock?",
+    "icon": "clock",
+    "left": "65 seconds",
+    "right": "65,000 ms",
+    "goal": "The player still has to show 1:05.",
+    "cue": "At 59.999 seconds, does it show 0:59 or jump to 1:00?",
+    "checks": [
+      "Track lengths",
+      "Player settings",
+      "Public tracks only",
+      "Rebuilt page",
+      "Tricky times",
+      "Tests catch mistakes",
+      "Instructions"
+    ]
+  },
+  "speed": {
+    "headline": "Three mistakes. One broken playlist.",
+    "icon": "music",
+    "left": "Broken playlist",
+    "right": "3 public tracks",
+    "goal": "Fix the links between the song list and the player.",
+    "cue": "The old page still looks fine. Can the AI build it again from scratch?",
+    "checks": [
+      "Find the song list",
+      "Read the columns",
+      "Rebuild and test"
+    ]
+  },
+  "recover": {
+    "headline": "Can you rescue 28 lost files?",
+    "icon": "folder",
+    "left": "No names",
+    "right": "28 originals",
+    "goal": "Match each mystery file to its name and folder.",
+    "cue": "The backup lost its labels. Can the AI put every file back without changing a single byte?",
+    "checks": [
+      "Build instructions",
+      "Launch settings",
+      "Website parts",
+      "Art and documents",
+      "Release files",
+      "Music and images"
+    ]
+  },
+  "repair": {
+    "headline": "Would you sell a mug for 20 cents?",
+    "icon": "mug",
+    "left": "$0.20",
+    "right": "$20.00",
+    "goal": "Fix the price list and put both items back in order.",
+    "cue": "Can the AI fix a hundredfold price error and keep the zero in product 01?",
+    "checks": [
+      "Match the original list"
+    ]
+  },
+  "convert": {
+    "headline": "One list. Three ways to share it.",
+    "icon": "list",
+    "left": "1 price list",
+    "right": "3 copies",
+    "goal": "Each copy needs a different layout and the same facts.",
+    "cue": "One item has a comma in its name. Will it stay in one piece?",
+    "checks": [
+      "One complete list",
+      "Table with tabs",
+      "One item per line"
+    ]
+  },
+  "detective": {
+    "headline": "Which price can you trust?",
+    "icon": "search",
+    "left": "3 conflicts",
+    "right": "1 agreed price",
+    "goal": "Find the three mistakes using the original product list.",
+    "cue": "Three numbers disagree with the product list. Can the AI get them to agree?",
+    "checks": [
+      "Shop settings",
+      "Product list",
+      "Store page"
+    ]
+  },
+  "cascade": {
+    "headline": "Can one price change reach every copy?",
+    "icon": "mug",
+    "left": "Harbor Mug",
+    "right": "Beacon Mug",
+    "goal": "Raise $20 to $23 without changing the $7.50 pin.",
+    "cue": "What happens when the website changes but the other price lists stay behind?",
+    "checks": [
+      "Original list",
+      "Shared lists",
+      "Store page",
+      "Release notes",
+      "Shop settings"
+    ]
+  },
+  "rebuild": {
+    "headline": "The shop lost its delivery package.",
+    "icon": "folder",
+    "left": "3 missing files",
+    "right": "Ready to send",
+    "goal": "Rebuild the records, the package and its packing list.",
+    "cue": "Can the AI recreate everything we ship without touching the originals?",
+    "checks": [
+      "Saved records",
+      "Three files in a ZIP",
+      "Exact file sizes"
+    ]
+  },
+  "gauntlet": {
+    "headline": "One mug. 26 files.",
+    "icon": "mug",
+    "left": "$20.00",
+    "right": "$23.00",
+    "goal": "Rename Harbor Mug to Beacon Mug everywhere.",
+    "cue": "The website looks right. Would you bet the copy inside the ZIP matches it?",
+    "checks": [
+      "Product list",
+      "Storefront and slides",
+      "Shop settings",
+      "Price sheets",
+      "Shared product lists",
+      "Stored records",
+      "Delivery package"
+    ]
+  },
+  "polyglot": {
+    "headline": "One price in 13 coding languages.",
+    "icon": "code",
+    "left": "$20.00",
+    "right": "$23.00",
+    "goal": "Update every example, the notebook and the setup file.",
+    "cue": "How many different ways can a computer write the same price?",
+    "checks": [
+      "System programs",
+      "More languages",
+      "Scripts",
+      "Notebook and setup"
+    ]
+  },
+  "archives": {
+    "headline": "What price is hiding in the backups?",
+    "icon": "folder",
+    "left": "Harbor Mug",
+    "right": "Beacon Mug",
+    "goal": "Raise $20 to $23 and refresh the packed copies.",
+    "cue": "If I unpack the files, will I find yesterday’s prices?",
+    "checks": [
+      "Updated shop list",
+      "Two compressed copies",
+      "Third compressed copy",
+      "Packaged product list"
+    ]
+  },
+  "documents": {
+    "headline": "Can the AI rebrand a shop?",
+    "icon": "list",
+    "left": "Pier Shop",
+    "right": "Beacon Pier",
+    "goal": "Update the mug, event, contact card and logo.",
+    "cue": "A spreadsheet can show $23 but still use $20 in calculations. Will both change?",
+    "checks": [
+      "Price sheet",
+      "Spreadsheet",
+      "Sales slide",
+      "Digital booklet",
+      "Event, contact and logo"
+    ]
+  },
+  "meshes": {
+    "headline": "Can you double the size of a flag?",
+    "icon": "flag",
+    "left": "1 × 1",
+    "right": "2 × 2",
+    "goal": "Resize five models and update the captions and settings.",
+    "cue": "Can the AI double both sides of a triangle in five different files?",
+    "checks": [
+      "Four text models",
+      "Fifth 3D model",
+      "Both caption files",
+      "Currency and item"
+    ]
+  },
+  "megagauntlet": {
+    "headline": "One change across 49 files.",
+    "icon": "mug",
+    "left": "$20.00",
+    "right": "$23.00",
+    "goal": "Turn Harbor Mug into Beacon Mug across the whole shop.",
+    "cue": "The price is buried in spreadsheets, programs and compressed copies. What will the AI miss?",
+    "checks": [
+      "Product list",
+      "Storefront",
+      "Shop settings",
+      "Office and print",
+      "Books and documents",
+      "Shared product lists",
+      "Saved records",
+      "Packed copies",
+      "System programs",
+      "Scripts and setup"
+    ]
+  },
+  "analytics": {
+    "headline": "Can three sales records agree?",
+    "icon": "list",
+    "left": "Harbor Mug",
+    "right": "Beacon Mug",
+    "goal": "Raise $20 to $23 in all three reporting files.",
+    "cue": "If the price is right but product 01 becomes 1, can we still match the sale?",
+    "checks": [
+      "First table",
+      "Second table",
+      "Sales database"
+    ]
+  },
+  "media_pack": {
+    "headline": "Can three originals become 22 files?",
+    "icon": "film",
+    "left": "3 originals",
+    "right": "22 exports",
+    "goal": "Make web images, thumbnails, sound files and videos.",
+    "cue": "Anyone can change a file name. Do the pictures, sound and video actually work?",
+    "checks": [
+      "Website images",
+      "Small previews",
+      "Seven audio files",
+      "Four videos"
+    ]
+  },
+  "export": {
+    "headline": "Can you keep a private track private?",
+    "icon": "music",
+    "left": "4 recordings",
+    "right": "3 public tracks",
+    "goal": "Leave the sound check off the public playlist.",
+    "cue": "One recording was never meant to go live. Does the AI keep it out?",
+    "checks": [
+      "Only public tracks in order"
+    ]
+  },
+  "clock": {
+    "headline": "What happens after an hour?",
+    "icon": "clock",
+    "left": "3,605 seconds",
+    "right": "60:05",
+    "goal": "Show total minutes and two digits for seconds.",
+    "cue": "Does the timer roll back to zero when the recording passes an hour?",
+    "checks": [
+      "Correct time on the player"
+    ]
+  },
+  "page": {
+    "headline": "Where did the cover and music go?",
+    "icon": "music",
+    "left": "4 broken links",
+    "right": "Working page",
+    "goal": "Reconnect the cover, sound, styling and player code.",
+    "cue": "All the pieces are there. Can the AI reconnect them without rewriting the page?",
+    "checks": [
+      "All four links restored"
+    ]
+  },
+  "release": {
+    "headline": "Is this playlist ready to go public?",
+    "icon": "list",
+    "left": "Wrong settings",
+    "right": "Ready to list",
+    "goal": "Fix visibility, track order and preview size.",
+    "cue": "Will a listener see the right tracks in the right order and at the right size?",
+    "checks": [
+      "All release settings match"
+    ]
+  },
+  "rank": {
+    "headline": "Which song should play first?",
+    "icon": "music",
+    "left": "Mixed tracks",
+    "right": "Longest first",
+    "goal": "Rank public tracks by length and break ties by ID.",
+    "cue": "What if two tracks are the same length and the longest recording is private?",
+    "checks": [
+      "Right tracks in the right order"
+    ]
+  },
+  "captions": {
+    "headline": "Can you see what you hear?",
+    "icon": "clock",
+    "left": "First chime",
+    "right": "Second chime",
+    "goal": "Show each caption for one second, back to back.",
+    "cue": "Two chimes in two seconds. Can the AI make the words land on time?",
+    "checks": [
+      "Both captions in sync"
+    ]
+  },
+  "pack": {
+    "headline": "Can you pack exactly three files?",
+    "icon": "folder",
+    "left": "3 loose files",
+    "right": "1 ZIP",
+    "goal": "Keep every file intact and in the right folder.",
+    "cue": "Would you notice if the package included an extra file or a renamed folder?",
+    "checks": [
+      "Exact package contents"
+    ]
+  },
+  "poster": {
+    "headline": "Can you restore the full cover?",
+    "icon": "picture",
+    "left": "Tiny preview",
+    "right": "640 × 360",
+    "goal": "Recreate the full picture from the original artwork.",
+    "cue": "Will every pixel match, or did the AI just stretch the thumbnail?",
+    "checks": [
+      "Every pixel matches"
+    ]
+  },
+  "sound": {
+    "headline": "Can two sound channels become one?",
+    "icon": "wave",
+    "left": "Left + right",
+    "right": "One channel",
+    "goal": "Blend both sides equally and keep the pitch and volume.",
+    "cue": "If we only keep the left side, what disappears from the recording?",
+    "checks": [
+      "Balanced sound for the full clip"
+    ]
+  },
+  "clip": {
+    "headline": "Can you shrink a video without losing a frame?",
+    "icon": "film",
+    "left": "Full video",
+    "right": "320 × 180",
+    "goal": "Keep all 48 frames, both fades and the soundtrack.",
+    "cue": "A smaller preview is easy. Will the first and last frames still be there?",
+    "checks": [
+      "Picture and sound preserved"
+    ]
+  }
+}

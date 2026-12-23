@@ -37,7 +37,8 @@ def api(data):
     if action == "catalog":
         return json.loads((v.ga.LIB/"catalog.json").read_bytes())
     if action == "init":
-        return dict(runs=runs(), challenges=v.catalog(), capabilities=v.capabilities(), revision=v.REVISION)
+        return dict(runs=runs(), challenges=v.catalog(),
+                    briefs=json.loads((v.ROOT/"studio/briefs.json").read_bytes()), capabilities=v.capabilities(), revision=v.REVISION)
     if action=="board":
         return scores.history()[::-1]
     if action=="new":

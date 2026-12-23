@@ -97,3 +97,21 @@ context.document.getElementById=id=>id==="dial"?dial:{firstElementChild:{}};
 vm.runInNewContext("since=1;tick(61001)",context);
 assert.equal(tickBar.fill,"#425779");
 assert.ok(single.includes('fill="'+tickBar.fill+'"'));
+
+// Every viewer card uses the same frame and font handling as score exports.
+const briefs=JSON.parse(fs.readFileSync(__dirname+"/studio/briefs.json","utf8"));
+context.document.getElementById=id=>id==="monitor"?monitor:{};
+context.briefs=briefs;
+vm.runInNewContext("info.briefs=briefs;comparing=false",context);
+for(const [key,brief] of Object.entries(briefs)){
+ context.key=key;
+ for(const vertical of [true,false]){
+  context.vertical=vertical;
+  const job=render("mode=key;info.challenges[key]={title:key,tier:'Test',labels:briefs[key].checks};tall=vertical;briefPage=1;draw()");
+  assert.ok(job.includes("THE JOB")&&!job.includes("undefined"),key);
+  assert.equal(job.includes("shorts-content"),vertical);
+  const checks=render("briefPage=2;draw()");
+  assert.ok(checks.includes(brief.checks.length+" / "+brief.checks.length+" FOR KEEP"),key);
+  assert.ok(!checks.includes("undefined"),key);
+ }
+}

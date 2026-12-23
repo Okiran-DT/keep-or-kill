@@ -338,6 +338,10 @@ class Harness(unittest.TestCase):
                     self.assertEqual(body.count(b"data:font/ttf;base64,"),2)
         init_data=api("init")
         self.assertEqual(init_data["challenges"],v.catalog())
+        self.assertEqual(init_data["briefs"].keys(),v.catalog().keys())
+        for mode,brief in init_data["briefs"].items():
+            self.assertEqual(len(brief["checks"]),len(init_data["challenges"][mode]["labels"]),mode)
+            self.assertTrue(all(brief.values()),mode)
         self.assertIn(ga.JSON,api("catalog"))
         saved_name=saved_result=None
         for mode,entry in init_data["challenges"].items():

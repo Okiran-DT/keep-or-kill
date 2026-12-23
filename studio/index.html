@@ -9,13 +9,22 @@
 <label>Model<input id="model" maxlength="48" placeholder="Enter model name" autocomplete="off"></label>
 <label>Challenge · difficulty · checks<select id="mode"></select></label>
 <div class="pair" id="format"><button id="wide" class="selected">16:9 &nbsp; YouTube</button><button id="tall">9:16 &nbsp; Shorts</button></div>
-<button id="create">＋ &nbsp; New run</button>
+<div class="pair" id="run-actions"><button id="brief">Viewer brief</button><button id="create">＋ New run</button></div>
+<div id="brief-panel" hidden>
+<div class="section"><b id="brief-title">Presenter cue</b><button id="brief-copy">Copy cue</button></div>
+<p id="brief-cue"></p>
+<div class="pair"><button id="brief-prev">← The job</button><button id="brief-next">The checks →</button></div>
+<button id="brief-exit">Close brief</button>
+<small>F for On air · Arrow keys change cards · B returns to the run. The timer stays stopped.</small>
+</div>
+<div id="run-controls">
 <div class="section"><b id="workspace">Workspace</b><button id="review">View diff</button></div>
 <div class="pair"><button id="copy">Copy prompt</button><button id="open">Open folder</button></div>
 <button id="path">Copy workspace path</button>
 <div class="pair"><button id="start">▶ &nbsp; Start</button><button id="verify">✓ &nbsp; Verify</button></div>
 <div class="pair"><button id="zero">Reset timer</button><button id="save">Save score</button></div>
 <small id="hint">Create a run, then give the agent only its new folder. Review edits before verifying.</small>
+</div>
 </div>
 <div id="compare-panel" hidden>
 <div class="section"><b>Compare</b><button id="cmp-refresh">Refresh</button></div>

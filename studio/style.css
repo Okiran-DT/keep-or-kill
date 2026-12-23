@@ -78,3 +78,10 @@ dialog{border-radius:8px}
 #rank-list small{display:block;font-size:11px;font-weight:500}
 #rank-list label:has(:disabled){opacity:.55}
 #rank-count{color:var(--accent)}
+
+#brief-panel:not([hidden]),#run-controls:not([hidden]){display:grid;gap:11px;min-width:0}
+#run-actions[hidden]{display:none}
+#run-actions #create{margin:0}
+#brief,#brief-next{border-color:var(--accent);color:var(--accent)}
+#brief-cue{margin:0;line-height:1.5;font-size:16px}
+#brief-panel small{line-height:1.6}

@@ -1,5 +1,7 @@
 # Recording guide
 
+Start with one question in your own voice. In Studio, choose the challenge, open **Viewer brief** and read the presenter cue. Press **F** to show just the graphic. Use **→** to reveal the checks and **B** to return to the run. The clock only starts when you start it. The cards also work before creating a workspace. For Shorts, export the opening card and cut directly to the agent.
+
 ## 35-second speedrun
 
 | Time | Picture | Voice |
