@@ -1,4 +1,5 @@
 """Harness regressions. All submissions and score logs live in temporary directories."""
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -31,6 +32,60 @@ class Harness(unittest.TestCase):
             ctx = patch.object(obj,key,value)
             ctx.start()
             self.addCleanup(ctx.stop)
+
+    def test_every_fixture_used(self):
+        pier=set(json.loads((ga.LIB/"catalog.json").read_bytes()))
+        covered={k for mode in ga.CASES for k in ga.files(mode)}
+        self.assertEqual(len(pier),111)
+        self.assertFalse(pier-covered)
+        tide={p.relative_to(v.ROOT).as_posix() for p in v.lab.S.rglob("*")
+              if p.is_file() and p.name!="README.md" and "__pycache__" not in p.parts}
+        self.assertEqual(len(tide),24)
+        for name in v.lab.CASES:
+            start=v.lab.T/name/"start"
+            covered.update("samples/"+p.relative_to(start).as_posix() for p in start.rglob("*") if p.is_file())
+        self.assertFalse(tide-covered)
+
+    def test_restore_by_hash(self):
+        folder=v.new_run("recover")
+        blobs={hashlib.sha256(p.read_bytes()).hexdigest():p for p in (folder/"backup").glob("*.bin")}
+        manifest=json.loads((folder/"manifest.json").read_bytes())
+        self.assertEqual(len(manifest),28)
+        for path,digest in manifest.items():
+            dest=folder/path
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(blobs[digest],dest)
+        self.assertEqual(v.evaluate(folder.name)["verdict"],"KEEP")
+        dest.write_bytes(b"broken")
+        self.assertEqual(v.evaluate(folder.name)["score"],5)
+        (folder/"manifest.json").write_bytes(b"{}")
+        self.assertEqual(v.evaluate(folder.name)["score"],0)
+
+    def test_missing_git(self):
+        with patch.object(shutil,"which",return_value=None):
+            with self.assertRaisesRegex(ValueError,"Git"):
+                v.new_run("speed")
+            self.assertFalse(v.RUNS.exists())
+
+    @unittest.skipUnless(v.has_tools(["ffmpeg"]), "Needs FFmpeg")
+    def test_renamed_media(self):
+        for original,ext in [("audio/shop.wav","mp3"),("video/shop.mp4","mov"),("video/shop.mp4","m4a")]:
+            dest=self.root/("shop."+ext)
+            shutil.copyfile(ga.LIB/original,dest)
+            with self.assertRaises(ValueError):
+                ga.verify_media(str(Path(original).with_suffix("."+ext).as_posix()),dest)
+
+    @unittest.skipUnless(v.has_tools(["pyarrow","duckdb"]), "Needs analytics tools")
+    def test_analytics_types_and_order(self):
+        import pyarrow as pa
+        import duckdb
+        with self.assertRaisesRegex(ValueError,"integer"):
+            ga.typed_rows(pa.table({"id":["01"],"name":["Beacon Mug"],"cents":[2300.0]}))
+        db=self.root/"shop.duckdb"
+        with duckdb.connect(str(db)) as conn:
+            conn.execute("CREATE TABLE products AS SELECT * FROM (VALUES ('02','Jetty, Pin',750),('01','Beacon Mug',2300)) t(id,name,cents)")
+        with self.assertRaises(ValueError):
+            ga.verify_analytics("data/shop.duckdb",db)
 
     def test_equivalent_data(self):
         for key, data in [
@@ -164,14 +219,19 @@ class Harness(unittest.TestCase):
         self.assertEqual(new["First score"],"")
 
     def test_cli(self):
-        for name in ("verify.py","scores.py","gauntlet.py","speed.md","ripple.md"):
+        for name in ("verify.py","scores.py","gauntlet.py","lab.py","baseline.json","speed.md","ripple.md"):
             shutil.copy(v.ROOT/name,self.root)
         shutil.copytree(ga.LIB,self.root/"library")
+        shutil.copytree(v.ROOT/"tests",self.root/"tests")
+        shutil.copytree(v.ROOT/"samples",self.root/"samples")
         def cli(*args,code=0):
             proc=subprocess.run([sys.executable,"verify.py",*args,"--json"],cwd=self.root,capture_output=True)
             self.assertEqual(proc.returncode,code,proc.stderr+proc.stdout)
             return json.loads(proc.stdout)
-        self.assertEqual(cli("list")["challenges"],v.catalog())
+        listing=cli("list")
+        self.assertEqual(listing["challenges"],v.catalog())
+        self.assertIn("megagauntlet",listing["challenges"])
+        self.assertIn("export",listing["challenges"])
         self.assertIn("error",cli("new",code=2))
         run=cli("new","repair")["run"]
         self.assertIn("error",cli(run,"--model","QA",code=2))
@@ -182,6 +242,28 @@ class Harness(unittest.TestCase):
         data=cli(run,"--model","QA","--seconds","8","--fixes","0","--tool","Test","--plan","Free")
         self.assertTrue(data["checks"][0]["passed"])
         self.assertEqual(data["saved"]["Plan"],"Free")
+
+    def test_new_gauntlet_and_lab_integration(self):
+        # Semantic mesh float precision + JSONC comment requirement
+        self.assertEqual(
+            ga.parse("model/flag.obj", b"o Flag\nv 0.0 0.0 0.0\nv 2.0000 0 0\nv 0 2.0 0\nf 1 2 3\n"),
+            ga.parse("model/flag.obj", ga.target("meshes", "model/flag.obj")),
+        )
+        with self.assertRaisesRegex(ValueError, "comment"):
+            ga.parse("config/shop.jsonc", b'{"featured":"02"}')
+        # Lab task integrated into verify.py + dashboard diff
+        folder = v.new_run("export")
+        self.assertEqual(v.evaluate(folder.name)["verdict"], "KILL")
+        self.assertFalse(any(dashboard.api(dict(action="diff", run=folder.name)).values()))
+        shutil.copyfile(v.ROOT/"samples/code/export.py", folder/"code/export.py")
+        self.assertTrue(dashboard.api(dict(action="diff", run=folder.name))["code/export.py"])
+        self.assertEqual(v.evaluate(folder.name)["verdict"], "KEEP")
+        # Revision is independent of runtime optional tool availability
+        with patch.object(v, "capabilities", return_value={k: False for k in v.capabilities()}):
+            self.assertEqual(v.revision(), v.REVISION)
+            cat = v.catalog()
+            self.assertFalse(cat["analytics"]["available"])
+            self.assertEqual(cat["analytics"]["missing_tools"], ["pyarrow", "duckdb"])
 
     def test_open_folder(self):
         name=v.new_run("repair").name
@@ -222,18 +304,34 @@ class Harness(unittest.TestCase):
             self.assertEqual(exc.exception.code,403)
         for url in ("/","/style.css","/app.js"):
             with opener.open(origin+url,timeout=15) as response:
-                self.assertNotIn(b"__TOKEN__",response.read())
-        self.assertEqual(api("init")["challenges"],v.catalog())
+                body=response.read()
+                self.assertNotIn(b"__TOKEN__",body)
+                if url=="/style.css":
+                    self.assertNotIn(b"__ANTON__",body)
+                    self.assertNotIn(b"__SPACE__",body)
+                    self.assertEqual(body.count(b"data:font/ttf;base64,"),2)
+        init_data=api("init")
+        self.assertEqual(init_data["challenges"],v.catalog())
         self.assertIn(ga.JSON,api("catalog"))
-        for mode in v.STARTS:
+        saved_name=saved_result=None
+        for mode,entry in init_data["challenges"].items():
+            if not entry["available"]:
+                if mode != "speed" and mode != "ripple":
+                    name=api("new",mode=mode)
+                    with self.assertRaises(urllib.error.HTTPError) as exc:
+                        api("verify",run=name)
+                    with exc.exception:
+                        self.assertEqual(exc.exception.code,400)
+                continue
             name=api("new",mode=mode)
             self.assertFalse(any(api("diff",run=name).values()))
             result=api("verify",run=name)
             self.assertEqual(result["score"],0)
-            self.assertEqual([c["label"] for c in result["checks"]],v.catalog()[mode]["labels"])
-        payload=dict(run=name,ticket=result["ticket"],model="QA",fixes=0,seconds=2)
+            self.assertEqual([c["label"] for c in result["checks"]],entry["labels"])
+            saved_name,saved_result=name,result
+        payload=dict(run=saved_name,ticket=saved_result["ticket"],model="QA",fixes=0,seconds=2)
         api("save",**payload)
-        self.assertEqual(api("board")[0]["Run"],name)
+        self.assertEqual(api("board")[0]["Run"],saved_name)
         with self.assertRaises(urllib.error.HTTPError) as exc:
             api("save",**payload)
         with exc.exception:

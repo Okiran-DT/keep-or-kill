@@ -3,6 +3,8 @@ const $=id=>document.getElementById(id), navy="#0D1526", slate="#16223B", copper
 const esc=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 const short=(s,n)=>Array.from(s).length>n?Array.from(s).slice(0,n-1).join("")+"…":s;
 let run="",mode="",tall=false,busy=false,result=null,reveal=0,elapsed=0,since=0,info,notice;
+let comparing=false,cmpFmt="yt",boardRows=[];
+const SUITES={"tide-code":"Tide · Code","pier-shop":"Pier Shop · Gauntlet","tide-lab":"Tide · Lab"};
 const ms=()=>elapsed+(since?performance.now()-since:0);
 function time(t){
  const n=Math.floor(t/10),pad=x=>String(x).padStart(2,"0");
@@ -17,77 +19,238 @@ window.addEventListener("unhandledrejection",e=>msg(e.reason.message));
 const rect=(x,y,w,h,c,r=0,stroke="")=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+c+'"'+(stroke?' stroke="'+stroke+'" stroke-width="1.5"':'')+'/>';
 const text=(x,y,s,size,c=white,weight=700,anchor="start",space=0,font="Segoe UI,Arial")=>'<text x="'+x+'" y="'+y+'" fill="'+c+'" font-size="'+size+'" font-family="'+font+'" font-weight="'+weight+'" text-anchor="'+anchor+'" letter-spacing="'+space+'">'+esc(s)+'</text>';
 const circle=(x,y,r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';
+// Shared 1280x720 and 540x960 broadcast artboards. Keep the live clock nodes stable.
+const display=(x,y,value,size,color=white,anchor="middle",width=0,tilt=0)=>
+ '<g transform="translate('+x+' '+y+') skewX('+tilt+')">'+
+ text(0,0,value,size,color,400,anchor,0,"Anton,Impact,sans-serif").replace("<text ",'<text data-fit="'+width+'" ')+'</g>';
+const tag=(x,y,value,size=16,color=grey,anchor="middle",width=0)=>
+ text(x,y,value,size,color,700,anchor,1.5,"Space,Arial,sans-serif").replace("<text ",'<text data-fit="'+width+'" ');
+function stripe(x,y,w,h,c,cut=10){
+ return '<path d="M'+(x+cut)+' '+y+'h'+(w-cut)+'l-'+cut+' '+h+'h-'+(w-cut)+'Z" fill="'+c+'"/>';
+}
+function frame(vertical,title,badge){
+ const w=vertical?540:1280,h=vertical?960:720,p=vertical?36:54,y=vertical?76:66;
+ let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Keep or Kill scorecard">'+
+ '<defs><linearGradient id="field" x2="1" y2=".55"><stop stop-color="#21375b"/><stop offset=".55" stop-color="#0d1526"/><stop offset="1" stop-color="#111f38"/></linearGradient>'+
+ '<pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse">'+circle(2,2,1,"#425a80")+'</pattern></defs>'+
+ rect(0,0,w,h,"url(#field)")+'<g opacity=".22">'+stripe(-300,0,w*.7,h,"url(#dots)",h*.42)+stripe(w*.56,0,w*.8,h,"url(#dots)",h*.42)+'</g>';
+ for(const side of [0,1]){
+  s+='<g transform="translate('+(side?w:0)+' '+(side?h:0)+') rotate('+(side?180:0)+')">';
+  for(let i=0;i<4;i++)s+=stripe(-120+i*26,0,120,225,i===0?brightCopper:i===1?copper:"#31476a",105);
+  s+='</g>';
+ }
+ s+=display(p,y,"KEEP",32,white,"start",0,-9)+display(p+69,y-4,"OR",18,brightCopper,"start",0,-9)+display(p+97,y,"KILL",32,white,"start",0,-9);
+ s+=tag(w-p,y-4,badge,vertical?14:17,brightCopper,"end",vertical?260:310);
+ if(!vertical)s+=tag(w/2,y-5,title.toUpperCase(),19,white,"middle",540);
+ s+=rect(p,y+17,w-p*2,1,"#445675")+rect(p,y+16,145,3,brightCopper);
+ if(vertical)s+=tag(w/2,120,title.toUpperCase(),16,white,"middle",445);
+ return s;
+}
+function paint(s){
+ $("monitor").innerHTML=s+"</svg>";
+ for(const node of $("monitor").querySelectorAll("text[data-fit]")){
+  const width=Number(node.dataset.fit);
+  if(!width)continue;
+  const measured=node.getComputedTextLength();
+  if(measured>width)node.setAttribute("font-size",Number(node.getAttribute("font-size"))*width/measured);
+ }
+}
+function segments(x,y,w,h,colors){
+ const gap=5,bar=(w-gap*(colors.length-1))/colors.length;
+ return colors.map((c,i)=>stripe(x+i*(bar+gap),y,bar,h,c,4)).join("");
+}
 function draw(){
  if(!info)return;
- const w=tall?540:1280,h=tall?960:720,p=tall?28:52,cx=tall?270:302,cy=tall?306:360,r=tall?154:208;
- const items=info.challenges[mode].labels,n=items.length,shown=result?result.checks.slice(0,reveal):[],passed=shown.filter(v=>v.passed).length;
- const done=shown.length===n,accent=done?(passed===n?green:red):brightCopper;
- const status=done?"FINAL":busy?"CHECKING":since?"LIVE":elapsed?"STOPPED":"READY";
- let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Keep or Kill benchmark">'+
- '<defs><radialGradient id="glow"><stop stop-color="#16223B"/><stop offset="1" stop-color="#0D1526"/></radialGradient><pattern id="mesh" width="28" height="28" patternUnits="userSpaceOnUse">'+circle(1,1,1,"#1E2E4D")+'</pattern></defs>'+
- rect(0,0,w,h,navy)+circle(cx,cy,r*1.45,"url(#glow)")+rect(0,0,w,h,"url(#mesh)");
- if(tall)s+='<g transform="translate(11 36) scale(.88)">';
- const top=tall?53:73;
- s+='<g transform="translate('+p+' '+top+') skewX(-12)">'+rect(4,-28,8,29,copper)+rect(17,-28,8,29,brightCopper)+rect(30,-28,8,29,copper)+text(51,0,"KEEP",32,white,1000,"start",-1,"Arial")+text(150,0,"OR",20,grey,900)+text(190,0,"KILL",32,white,1000,"start",-1,"Arial")+'</g>';
- s+=rect(w-p-143,top-32,143,39,slate,19,copper)+circle(w-p-122,top-13,5,since?red:accent)+text(w-p-63,top-6,status,16,white,700,"middle",1.3);
- s+=rect(p,top+25,w-2*p,2,copper);
- const model=$("model").value.trim()||"Model pending";
- const titleSize=Math.min(27,(tall?475:545)/Math.min(27,Array.from(model).length));
- if(tall)s+=text(270,115,short(model,25),titleSize,white,750,"middle");
- else s+=text(w/2,top-5,short(model,27),titleSize,white,700,"middle");
+ if(comparing)return drawCompare();
+ const w=tall?540:1280,ch=info.challenges[mode],items=ch.labels,n=items.length;
+ const shown=result?result.checks.slice(0,reveal):[],passed=shown.filter(v=>v.passed).length,done=shown.length===n;
+ const color=done?(passed===n?green:red):brightCopper,status=done?"FINAL":busy?"CHECKING":since?"LIVE":elapsed?"STOPPED":"READY";
+ const title=ch.title+"  /  "+ch.tier;
+ let s=frame(tall,title,status+"   •   "+(run||"Studio").toUpperCase());
+ const model=$("model").value.trim()||"MODEL PENDING";
+ const cx=tall?270:318,cy=tall?339:392,r=tall?126:165;
+ s+=display(cx-4,tall?188:202,model.toUpperCase(),tall?59:74,white,"middle",tall?435:495,-8);
  s+='<g id="dial">';
  for(let i=0;i<=100;i++){
   const major=i%10===0;
-  s+='<g transform="rotate('+(-135+i*2.7)+' '+cx+' '+cy+')">'+rect(cx-(major?3:1.7),cy-r,major?6:3.4,major?26:14,i<=Math.floor(100*(ms()%60000)/60000)?accent:"#243454",2)+'</g>';
+  s+='<g transform="rotate('+(-125+i*2.5)+' '+cx+' '+cy+')">'+rect(cx-(major?2.5:1.4),cy-r,major?5:2.8,major?21:10,i<=Math.floor(100*(ms()%60000)/60000)?color:"#425779",1)+'</g>';
  }
  s+='</g>';
- const size=(tall?58:80)*Math.min(1,8/time(ms()).length);
- s+=text(cx,cy-(tall?47:65),"ELAPSED TIME",tall?14:17,grey,700,"middle",3);
- s+='<g id="clock">'+text(cx,cy+18,time(ms()),size,white,700,"middle",-3,"Consolas,monospace")+'</g>';
- s+=text(cx,cy+(tall?60:78),info.challenges[mode].title.toUpperCase(),tall?19:23,accent,800,"middle",2);
- s+=text(cx,cy+r-9,run?run.toUpperCase():"NEW SESSION",tall?15:18,grey,600,"middle",2,"Consolas,monospace");
- const x=tall?p:596,width=w-p-x,y=tall?488:164,step=Math.floor((tall?315:406)/Math.max(3,n));
- s+=text(x,y,"CHECKS",tall?16:19,grey,700,"start",3)+text(w-p,y,(shown.length?passed:"–")+" / "+n,tall?22:26,accent,800,"end");
+ s+=tag(cx,cy-(tall?44:65),"ELAPSED",tall?13:17,grey);
+ s+='<g id="clock">'+text(cx,cy+(tall?22:34),time(ms()),(tall?52:76)*8/time(ms()).length,white,400,"middle",0,"Anton,Impact,sans-serif")+'</g>';
+ s+=tag(cx,cy+(tall?66:104),"MIN  ·  SEC  ·  CS",tall?11:14,grey);
+ const x=tall?36:604,width=tall?468:622,y=tall?475:153;
+ const step=(tall?235:370)/n,fs=Math.min(tall?19:27,step*.57);
+ s+=tag(x,y,"CHECKS",tall?15:19,brightCopper,"start")+display(x+width,y+2,(shown.length?passed:"–")+" / "+n,tall?28:43,white,"end");
  items.forEach((item,i)=>{
-  const yy=y+15+step*i,rh=step-6,mid=yy+rh/2,ok=shown[i]?.passed,color=ok===undefined?brightCopper:ok?green:red;
-  s+=rect(x,yy,width,rh,slate,9);
-  s+=rect(x,yy+6,4,rh-12,ok===undefined?copper:color,2);
-  s+=text(x+18,mid+6,"0"+(i+1),tall?16:18,color,700,"start",0,"Consolas,monospace");
-  s+=text(x+58,mid+7,item,tall?20:24,white,600);
-  if(ok===undefined){
-   s+=text(w-p-19,mid+6,"—",tall?16:19,grey,800,"end",1);
-  }else{
-   const pw=tall?68:82,ph=tall?24:30,px=w-p-14-pw,py=mid-ph/2;
-   s+=rect(px,py,pw,ph,color,6)+text(px+pw/2,mid+(tall?5:6),ok?"PASS":"FAIL",tall?14:16,white,800,"middle",1);
-  }
+  const mid=y+12+step*(i+.5),ok=shown[i]?.passed,c=ok===undefined?grey:ok?green:red;
+  const height=Math.min(tall?68:106,step-4);
+  s+=rect(x,mid-height/2,width,height,"#1c2d4b")+rect(x,mid-height/2,4,height,c);
+  s+=tag(x+16,mid+fs*.32,String(i+1).padStart(2,"0"),fs*.8,grey,"start");
+  s+=text(x+56,mid+fs*.34,item,fs,white,600,"start",0,"Space,Arial").replace("<text ",'<text data-fit="'+(width-165)+'" ');
+  if(ok===undefined)s+=tag(x+width-26,mid+fs*.32,"—",fs,grey);
+  else s+=display(x+width-20,mid+fs*.38,ok?"PASS":"FAIL",fs*1.05,ok?"#4ade80":"#ff635f","end",85,-8);
  });
- if(n===1){
-  s+=text(x,y+step+70,info.challenges[mode].tier.toUpperCase(),tall?18:22,brightCopper,700);
-  s+=text(x,y+step+118,"One check for a KEEP",tall?22:28,white,700);
+ const bar=tall?736:564,p=tall?36:54;
+ s+=segments(p,bar,w-2*p,8,items.map((_,i)=>shown[i]?(shown[i].passed?green:red):"#425779"));
+ const y0=bar+22,bh=tall?88:100;
+ s+=stripe(p,y0,w-2*p,bh,color,20);
+ const ink=done?white:navy;
+ s+=display(w/2-5,y0+bh*.79,done?(passed===n?"KEEP":"KILL"):busy?"VERIFYING":since?"ON THE CLOCK":elapsed?"TIME LOCKED":run?"READY TO RUN":"STANDBY",tall?59:70,ink,"middle",tall?388:680,-10);
+ if(!tall){
+  const count=done?passed+" OF "+n+" PASSED":n+(n===1?" CHECK":" CHECKS");
+  s+=tag(179,y0+57,count,17,ink,"middle",195)+tag(w-179,y0+57,ch.tier.toUpperCase(),17,ink);
  }
- const bottom=tall?851:607,bar=(w-2*p-7*(n-1))/n;
- for(let i=0;i<n;i++)s+=rect(p+i*(bar+7),bottom,bar,7,shown[i]?(shown[i].passed?green:red):"#243454",3);
- s+=text(p,bottom+(tall?50:65),done?passed+" OF "+n+" PASSED":busy?"VERIFYING":since?"ON THE CLOCK":elapsed?"TIME LOCKED":"AWAITING RUN",tall?17:22,grey,700,"start",1.4);
- const bw=tall?154:210,bh=tall?50:66,bx=w-p-bw,by=bottom+(tall?16:20);
- s+=rect(bx,by,bw,bh,done?accent:slate,tall?10:12,done?"":copper);
- s+=text(bx+bw/2,by+(tall?36:49),done?(passed===n?"KEEP":"KILL"):"— —",tall?32:44,done?white:grey,1000,"middle",-1,"Arial");
- $("monitor").innerHTML=s+(tall?"</g>":"")+"</svg>";
+ paint(s);
+}
+function parseScore(row){
+ const [a,b]=String(row["Checks Passed"]||"0/1").split("/").map(Number);
+ return {passed:a||0,total:b||1,sec:Number(row["Time (s)"]||0),measured:Number(row["Measured (s)"]||row["Time (s)"]||0),keep:row.Verdict==="KEEP"};
+}
+function validScore(r){
+ const st=parseScore(r);
+ return /^[0-9]+\/[1-9][0-9]?$/.test(r["Checks Passed"])&&st.passed<=st.total&&
+  r.Verdict===(st.passed===st.total?"KEEP":"KILL")&&r["Time (s)"]&&Number.isFinite(st.sec)&&st.sec>=0&&
+  r.Model&&r.Run&&r.Revision&&r["Start Commit"]&&r["Start Commit"]!=="untracked"&&r["Run key"]&&r["Run key"]!=="legacy";
+}
+function compatible(a,b){
+ return a&&b&&a.Challenge===b.Challenge&&a["Run key"]!==b["Run key"]&&a.Revision===b.Revision&&
+  a["Start Commit"]===b["Start Commit"]&&parseScore(a).total===parseScore(b).total;
+}
+function cmpPool(){
+ const cm=$("cmp-mode").value,firstOnly=$("cmp-first").checked,curRev=$("cmp-rev").checked;
+ return boardRows.filter(r=>validScore(r)&&(!cm||r.Challenge===cm)&&(!firstOnly||r.Attempt==="First")&&(!curRev||r.Revision===info.revision));
+}
+function cmpPair(){
+ const pool=cmpPool(),a=pool[$("cmp-a").value],b=pool[$("cmp-b").value];
+ return [a||null,compatible(a,b)?b:null,pool];
+}
+function cmpVerdictSummary(a,b){
+ const sa=parseScore(a),sb=parseScore(b);
+ const name=r=>a.Model.toUpperCase()===b.Model.toUpperCase()?"CONTENDER "+(r===a?"A":"B"):r.Model.toUpperCase();
+ if(sa.keep&&!sb.keep)return {headline:name(a)+" WINS",sub:"ONLY PASSING RUN · "+a["Checks Passed"]+" vs "+b["Checks Passed"],color:green};
+ if(sb.keep&&!sa.keep)return {headline:name(b)+" WINS",sub:"ONLY PASSING RUN · "+b["Checks Passed"]+" vs "+a["Checks Passed"],color:green};
+ if(sa.keep&&sb.keep){
+  const diff=Math.abs(sa.sec-sb.sec).toFixed(2);
+  if(sa.sec===sb.sec)return {headline:"TIE · BOTH KEEP",sub:"IDENTICAL "+sa.sec.toFixed(2)+"s TIME",color:green};
+  const win=sa.sec<sb.sec?a:b;
+  return {headline:name(win)+" WINS",sub:"BOTH KEEP · "+diff+"s FASTER",color:green};
+ }
+ if(sa.passed!==sb.passed){
+  const lead=sa.passed>sb.passed?a:b;
+  return {headline:"BOTH KILL",sub:name(lead)+" LED BY "+Math.abs(sa.passed-sb.passed)+" CHECK"+(Math.abs(sa.passed-sb.passed)===1?"":"S"),color:red};
+ }
+ return {headline:"BOTH KILL",sub:"TIED AT "+a["Checks Passed"]+" CHECKS",color:red};
+}
+function drawCompare(){
+ const v=cmpFmt==="short",w=v?540:1280,[a,b]=cmpPair(),ch=info.challenges[$("cmp-mode").value];
+ let s=frame(v,ch.title+"  /  "+ch.tier,"HEAD-TO-HEAD");
+ if(!a||!b){
+  s+=display(w/2,371,"PICK YOUR MATCHUP",v?50:86,white,"middle",w-100,-8);
+  s+=tag(w/2,427,"TWO SEPARATE RUNS  /  SAME START + GRADER",v?14:20,brightCopper,"middle",w-90);
+  return paint(s);
+ }
+ const summary=cmpVerdictSummary(a,b);
+ function card(row,x,y,width,height,side){
+  const st=parseScore(row),color=st.keep?green:red,cx=x+width/2;
+  const sub=[row.Tool,row.Plan].filter(Boolean).join("  /  ")||row.Date||row.Run;
+  const stamp=st.sec.toFixed(2)+"s"+(st.sec!==st.measured?"*":"");
+  const f=row["Fix Prompts"],fix=f==="0"?"FIRST PASS":f+(f==="1"?" FOLLOW-UP":" FOLLOW-UPS");
+  s+=rect(x,y,width,height,"#192a48")+rect(x,y,width,4,color);
+  s+=tag(x+22,y+(v?26:36),side+"  /  "+row.Run.toUpperCase(),v?12:15,grey,"start",width*.48);
+  s+=tag(x+width-22,y+(v?26:36),fix,v?12:15,brightCopper,"end",width*.39);
+  s+=display(cx-4,y+(v?79:122),row.Model.toUpperCase(),v?50:79,white,"middle",width-86,-8);
+  s+=tag(cx,y+(v?102:157),sub.toUpperCase(),v?13:17,grey,"middle",width-80);
+  const sy=y+(v?132:211),dy=v?44:75;
+  s+=rect(cx,sy-9,1,dy+13,"#445675");
+  for(const [i,label,val] of [[0,"TIME",stamp],[1,"CHECKS",row["Checks Passed"]]]){
+   const mx=x+width*(i ? .735 : .265);
+   s+=tag(mx,sy,label,v?12:16,grey)+display(mx,sy+dy,val,v?40:67,white,"middle",width*.39);
+  }
+  s+=segments(x+24,y+(v?190:309),width-48,v?6:9,Array.from({length:st.total},(_,i)=>i<st.passed?color:"#425779"));
+  const bh=v?46:78;
+  s+=stripe(x,y+height-bh,width,bh,color,14)+display(cx-3,y+height-(v?8:14),row.Verdict,v?38:63,white,"middle",0,-9);
+ }
+ if(v){
+  card(a,36,140,468,253,"A");card(b,36,427,468,253,"B");
+ }else{
+  card(a,54,111,560,425,"A");card(b,666,111,560,425,"B");
+ }
+ const vy=v?410:324;
+ s+=circle(w/2,vy,v?24:44,navy)+circle(w/2,vy,v?20:38,brightCopper)+display(w/2-2,vy+(v?10:18),"VS",v?23:43,navy,"middle",0,-9);
+ const bottom=v?747:617;
+ s+=display(w/2-5,bottom,summary.headline,v?54:72,summary.color===red?"#ff635f":"#4ade80","middle",w-110,-8);
+ s+=tag(w/2,bottom+(v?34:40),summary.sub,v?16:22,white,"middle",w-100);
+ const corrected=[a,b].some(r=>parseScore(r).sec!==parseScore(r).measured);
+ s+=tag(w/2,bottom+(v?63:73),"GRADER "+a.Revision.slice(0,10)+(corrected?"  /  * CORRECTED TIME":""),v?12:14,grey);
+ paint(s);
+}
+function syncCompareSelectors(){
+ if(!info)return;
+ const cm=$("cmp-mode");
+ const prevMode=cm.value;
+ cm.replaceChildren();
+ const counts=Object.create(null);
+ for(const r of boardRows.filter(validScore))counts[r.Challenge]=(counts[r.Challenge]||0)+1;
+ for(const [id,ch] of Object.entries(info.challenges)){
+  const n=counts[id]||0;
+  cm.add(new Option(ch.title+" ("+n+")",id));
+ }
+ if(prevMode&&info.challenges[prevMode])cm.value=prevMode;
+ else{
+  const best=Object.keys(info.challenges).sort((x,y)=>(counts[y]||0)-(counts[x]||0))[0];
+  cm.value=(counts[best]>=2?best:mode)||best;
+ }
+ syncCompareContenders();
+}
+function syncCompareContenders(){
+ const pool=cmpPool(),sa=$("cmp-a"),sb=$("cmp-b");
+ const previous=el=>el.selectedOptions[0]?.dataset.key;
+ const pa=previous(sa),pb=previous(sb);
+ function fill(el,prev,include){
+  el.replaceChildren();
+  pool.forEach((r,i)=>{
+   if(!include(r))return;
+   const option=new Option([short(r.Model,18),r.Tool,r["Checks Passed"],r["Time (s)"]+"s",r.Run,r.Attempt].filter(Boolean).join(" · "),String(i));
+   option.dataset.key=JSON.stringify([r["Run key"],r.Model,r.Tool,r["Fix Prompts"]]);
+   el.add(option);
+   if(option.dataset.key===prev)el.value=String(i);
+  });
+ }
+ fill(sa,pa,()=>true);
+ if(!pa||previous(sa)!==pa){
+  const first=pool.findIndex(a=>pool.some(b=>compatible(a,b)));
+  if(first>=0)sa.value=String(first);
+ }
+ fill(sb,pb,b=>compatible(pool[sa.value],b));
+ $("png").disabled=$("cmp-copy").disabled=$("cmp-swap").disabled=!cmpPair()[1];
+ $("cmp-yt").classList.toggle("selected",cmpFmt==="yt");
+ $("cmp-x").classList.toggle("selected",cmpFmt==="x");
+ $("cmp-short").classList.toggle("selected",cmpFmt==="short");
+ document.body.classList.toggle("portrait",comparing?cmpFmt==="short":tall);
+ draw();
 }
 function sync(){
  $("mode").value=mode;
+ if(!comparing)$("png").disabled=false;
+ $("single-panel").hidden=comparing;
+ $("compare-panel").hidden=!comparing;
+ $("compare").setAttribute("aria-pressed",String(comparing));
  $("zero").disabled=!run||busy||(!since&&!elapsed);
- const active=!!since;
- for(const id of ["history","create","mode","model"])$(id).disabled=busy||active;
+ const active=!!since,ch=info?.challenges?.[mode];
+ for(const id of ["history","create","mode","model","compare"])$(id).disabled=busy||active;
  for(const id of ["path","open","review","verify","start"])$(id).disabled=!run||busy;
+ if(ch&&!ch.available)$("verify").disabled=true;
+ if(ch?.missing_tools.includes("git"))$("create").disabled=true;
  $("copy").disabled=!info;
  $("start").textContent=active?"■   Stop":elapsed?"▶   Resume":"▶   Start";
  $("verify").textContent=busy?"Checking…":"✓   Verify";
  $("save").disabled=!result?.ticket||busy;
  $("workspace").textContent=run||"Workspace";
  $("review").textContent=result?"Details & diff":"View diff";
- $("hint").textContent=!run?"Create a run, then give the agent only its new folder.":active?"Stop at the first submission. Review edits before verifying.":result?"Verification complete. Export a PNG or inspect the checks.":"Inspect changes before verifying. Speedrun and Ripple execute local Python.";
+ $("hint").textContent=ch&&!ch.available?"Missing tools for this challenge: "+ch.missing_tools.join(", ")+".":!run?"Create a run, then give the agent only its new folder.":active?"Stop at the first submission. Review edits before verifying.":result?"Verification complete. Export a PNG or inspect the checks.":"Inspect changes before verifying. Code and Lab challenges execute local scripts.";
  $("wide").classList.toggle("selected",!tall);$("tall").classList.toggle("selected",tall);
- document.body.classList.toggle("portrait",tall);draw();
+ document.body.classList.toggle("portrait",comparing?cmpFmt==="short":tall);draw();
 }
 function reset(id=""){run=id;elapsed=since=reveal=0;result=null;sync()}
 function timer(){
@@ -97,10 +260,11 @@ function timer(){
 }
 let lastTick=0;
 function tick(now){
- if(since && now-lastTick>=30){
-  const t=ms(),stamp=time(t),clock=$("clock").firstElementChild;
+ if(since && !comparing && now-lastTick>=30){
+  const t=ms(),stamp=time(t),clock=$("clock")?.firstElementChild;
+  if(!clock){requestAnimationFrame(tick);return}
   clock.textContent=stamp;
-  if(stamp.length>8)clock.setAttribute("font-size",(tall?58:80)*8/stamp.length);
+  if(stamp.length>8)clock.setAttribute("font-size",(tall?52:76)*8/stamp.length);
   const dial=$("dial"),last=Math.floor(100*(t%60000)/60000);
   if(dial.dataset.last!==String(last)){
    for(let i=0;i<dial.children.length;i++){
@@ -252,11 +416,52 @@ $("board").onclick=async()=>{
 $("png").onclick=()=>{
  const svg=$("monitor").firstElementChild;
  if(!svg)return;
- const source=svg.cloneNode(true),w=tall?1080:1920,h=tall?1920:1080;
+ const source=svg.cloneNode(true);
+ // SVG images cannot fetch external fonts when rasterized into a canvas.
+ const style=document.createElementNS(source.namespaceURI,"style");
+ style.textContent=Array.from(document.styleSheets[0].cssRules)
+  .filter(rule=>rule.type===CSSRule.FONT_FACE_RULE).map(rule=>rule.cssText).join("\n");
+ source.prepend(style);
+ const [w,h,tag]=comparing
+  ?(cmpFmt==="short"?[1080,1920,"short"]:cmpFmt==="x"?[1600,900,"x"]:[1920,1080,"youtube"])
+  :(tall?[1080,1920,"short"]:[1920,1080,"wide"]);
  source.setAttribute("width",w);source.setAttribute("height",h);
  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(source)],{type:"image/svg+xml"})),im=new Image();
- im.onload=()=>{const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0);URL.revokeObjectURL(url);const a=document.createElement("a");a.href=c.toDataURL();a.download=(run||"keep-or-kill")+"-"+(w>h?"wide":"short")+".png";a.click()};
+ im.onload=()=>{
+  const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0);URL.revokeObjectURL(url);
+  const a=document.createElement("a");a.href=c.toDataURL();
+  const [ra,rb]=comparing?cmpPair():[null,null];
+  const slug=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"model";
+  a.download=comparing&&ra&&rb?`${$("cmp-mode").value}-${slug(ra.Model)}-vs-${slug(rb.Model)}-${tag}.png`:(run||"keep-or-kill")+"-"+tag+".png";
+  a.click();
+ };
  im.onerror=()=>msg("Could not render PNG");im.src=url;
+};
+$("compare").onclick=async()=>{
+ if(!info||busy||since)return;
+ if(!comparing){
+  const rows=await api("board");
+  if(busy||since)return;
+  boardRows=rows;comparing=true;syncCompareSelectors();
+ }else comparing=false;
+ sync();
+};
+$("cmp-refresh").onclick=async()=>{boardRows=await api("board");syncCompareSelectors();msg("Scores refreshed")};
+$("cmp-mode").onchange=syncCompareContenders;
+$("cmp-first").onchange=syncCompareContenders;
+$("cmp-rev").onchange=syncCompareContenders;
+$("cmp-a").onchange=syncCompareContenders;
+$("cmp-b").onchange=draw;
+$("cmp-yt").onclick=()=>{cmpFmt="yt";syncCompareContenders()};
+$("cmp-x").onclick=()=>{cmpFmt="x";syncCompareContenders()};
+$("cmp-short").onclick=()=>{cmpFmt="short";syncCompareContenders()};
+$("cmp-swap").onclick=()=>{const t=$("cmp-a").value;$("cmp-a").value=$("cmp-b").value;syncCompareContenders();$("cmp-b").value=t;draw()};
+$("cmp-copy").onclick=()=>{
+ const [a,b]=cmpPair();if(!a||!b)return;
+ const cm=$("cmp-mode").value,ch=info.challenges[cm],sum=cmpVerdictSummary(a,b);
+ const fmtRow=r=>`${r.Model}${r.Tool?" ("+r.Tool+(r.Plan?", "+r.Plan:"")+")":""}: ${r["Checks Passed"]} checks · ${r["Time (s)"]}s${parseScore(r).sec!==parseScore(r).measured?" (corrected)":""} · ${r["Fix Prompts"]} follow-ups (${r.Verdict})`;
+ const text=`Keep or Kill · ${ch.title} (${ch.tier}, ${parseScore(a).total} checks)\n\nA · ${fmtRow(a)}\nB · ${fmtRow(b)}\n\nGrader ${String(a.Revision||info.revision).slice(0,10)}\n\n${sum.headline}`;
+ copy(text);
 };
 function air(){
  const active=document.body.classList.toggle("air");
@@ -271,8 +476,8 @@ document.onkeydown=e=>{
  if(dialog.open||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
  if(e.key==="Escape"&&document.body.classList.contains("air"))return air();
  if(!document.body.classList.contains("air")&&["INPUT","SELECT"].includes(e.target.tagName))return;
- if(e.code==="Space"){e.preventDefault();timer()}
- if(e.code==="KeyV")$("verify").click();
+ if(!comparing&&e.code==="Space"){e.preventDefault();timer()}
+ if(!comparing&&e.code==="KeyV")$("verify").click();
  if(e.code==="KeyF")air();
 };
 async function initialize(){
@@ -280,8 +485,16 @@ async function initialize(){
  setup.inert=true;bar.inert=true;
  try{
   info=await api("init");
+  await Promise.allSettled([document.fonts.load("400 40px Anton"),document.fonts.load("700 20px Space")]);
+  const groups={};
   for(const [id,challenge] of Object.entries(info.challenges)){
-   $("mode").add(new Option([challenge.title,challenge.tier,challenge.labels.length].join(" · "),id))
+   const key=challenge.suite||"pier-shop";
+   if(!groups[key]){
+    const og=document.createElement("optgroup");og.label=SUITES[key]||key;
+    $("mode").append(og);groups[key]=og;
+   }
+   const suffix=challenge.available?"":" (missing "+challenge.missing_tools.join(", ")+")";
+   groups[key].append(new Option([challenge.title,challenge.tier,challenge.labels.length].join(" · ")+suffix,id));
   }
   mode=$("mode").value;
   $("revision").textContent="GRADER "+info.revision.slice(0,10);

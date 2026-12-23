@@ -1,5 +1,5 @@
 """AgentFileLab local benchmark. Run python lab.py -h."""
-import argparse, csv, hashlib, io, json, os, re, shutil, sqlite3, struct
+import argparse, csv, difflib, hashlib, io, json, os, re, shutil, sqlite3, struct
 import subprocess, sys, tempfile, tomllib, wave, zipfile
 from pathlib import Path
 
@@ -7,6 +7,118 @@ ROOT = Path(__file__).resolve().parent
 S = ROOT / "samples"
 T = ROOT / "tests"
 CASES = json.loads((T/"cases.json").read_bytes())
+REQUIRES = {
+    "export": [], "page": [], "release": [], "rank": [], "captions": [], "pack": [],
+    "clock": ["node"], "poster": ["pillow"], "sound": ["ffmpeg"], "clip": ["ffmpeg"],
+}
+TITLES = {
+    "export": "Lab · Export", "clock": "Lab · Clock", "page": "Lab · Page",
+    "release": "Lab · Release", "rank": "Lab · SQL Rank", "captions": "Lab · Captions",
+    "pack": "Lab · Pack ZIP", "poster": "Lab · Poster", "sound": "Lab · Sound", "clip": "Lab · Clip",
+}
+TIERS = {
+    "export": "Easy", "clock": "Easy", "page": "Easy", "release": "Easy",
+    "rank": "Medium", "captions": "Easy", "pack": "Medium",
+    "poster": "Medium", "sound": "Medium", "clip": "Hard",
+}
+LABELS = {
+    "export": ["CSV exporter"], "clock": ["Time formatter"], "page": ["Local page links"],
+    "release": ["Release TOML"], "rank": ["SQL ranking query"], "captions": ["WebVTT captions"],
+    "pack": ["Release archive"], "poster": ["PNG cover image"], "sound": ["Mono WAV audio"],
+    "clip": ["H.264 + AAC clip"],
+}
+
+
+def prompt(name):
+    return (T/name/"PROMPT.md").read_text(encoding="utf-8-sig").strip()
+
+
+def fingerprint(name):
+    manifest = json.loads((ROOT/"baseline.json").read_bytes())
+    digest = hashlib.sha256(prompt(name).encode())
+    prefix = f"tests/{name}/start/"
+    for key in sorted(k for k in manifest if k.startswith(prefix)):
+        digest.update(key.encode()+b"\0")
+        digest.update(manifest[key].encode()+b"\0")
+    return digest.hexdigest()
+
+
+def prepare(name, folder):
+    integrity(quiet=True)
+    shutil.copytree(T/name/"start", folder, dirs_exist_ok=True)
+    shutil.copyfile(T/name/"PROMPT.md", folder/"PROMPT.md")
+
+
+def diff(name, folder):
+    import gauntlet as ga
+    ga.check_paths(folder)
+    start = T/name/"start"
+    expected = {"PROMPT.md"}
+    changes = {}
+    for p in sorted(start.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(start).as_posix()
+        expected.add(rel)
+        f = folder/rel
+        if f.exists() and f.stat().st_size > 2_000_000:
+            raise ValueError("Oversized file " + rel)
+        a = p.read_bytes()
+        b = f.read_bytes() if f.is_file() else b""
+        if p.suffix.lower() in (".png",".webp",".jpg",".wav",".mp3",".mp4",".zip",".sqlite"):
+            changes[rel] = f"Binary change, {len(a)} to {len(b)} bytes" if a != b else ""
+        else:
+            ta = a.decode("utf-8-sig", errors="replace").replace("\r\n","\n").replace("\r","\n")
+            tb = b.decode("utf-8-sig", errors="replace").replace("\r\n","\n").replace("\r","\n")
+            changes[rel] = "".join(difflib.unified_diff(ta.splitlines(True), tb.splitlines(True), "Before", "After", n=2))[:24000]
+    for p in sorted(folder.rglob("*")):
+        if p.is_file() and not ga.ignored(p):
+            rel = p.relative_to(folder).as_posix()
+            if rel not in expected:
+                changes[rel] = f"Extra file ({p.stat().st_size} bytes)"
+    return changes
+
+
+def grade(name, folder, emit):
+    import gauntlet as ga
+    label = LABELS[name][0]
+    try:
+        ga.check_paths(folder)
+        summary = check(name, folder)
+        emit(True, f"{label}  {summary}")
+        return 1, 1
+    except Exception as exc:
+        emit(False, label + "  " + " ".join(str(exc).split())[:180])
+        return 0, 1
+
+
+def audit(available_fn=None):
+    integrity(quiet=True)
+    checked = 0
+    for name, (target, _) in CASES.items():
+        if available_fn and not available_fn(REQUIRES[name]):
+            print(f"SKIP  {name:12} (missing {', '.join(REQUIRES[name])})")
+            continue
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)/name
+            prepare(name, folder)
+            if grade(name, folder, lambda *_: None)[0] != 0:
+                raise ValueError(name + " accepted a broken start")
+            if name == "sound":
+                run("ffmpeg","-v","error","-y","-i","media/ident.wav","-ac","1","-ar","24000",target,cwd=folder)
+            elif name == "clip":
+                run("ffmpeg","-v","error","-y","-i","media/teaser.mp4","-vf","scale=320:180","-c:v","libx264","-c:a","copy",target,cwd=folder)
+            else:
+                shutil.copyfile(S/target, folder/target)
+            score, total = grade(name, folder, lambda ok, msg: None if ok else print(msg))
+            if score != total:
+                raise ValueError(name + " reference failed")
+            (folder/target).write_bytes(b"damaged")
+            if grade(name, folder, lambda *_: None)[0] >= total:
+                raise ValueError(name + " missed damaged target")
+            print(f"PASS  {name:12} 0/{total} to {score}/{total}   mutation checks passed")
+            checked += 1
+    return checked
 
 def require(ok, message):
     if not ok:
@@ -18,13 +130,14 @@ def run(*args, cwd=None):
     require(proc.returncode == 0, proc.stderr.decode(errors="replace")[-450:] or "command failed")
     return proc.stdout
 
-def integrity():
+def integrity(quiet=False):
     manifest = json.loads((ROOT/"baseline.json").read_bytes())
     actual = {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
               for folder in (S,T) for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
     changes = sorted(k for k in manifest.keys() | actual.keys() if manifest.get(k) != actual.get(k))
     require(not changes, "Baseline changed " + str(changes))
-    print("OK    samples and tests match baseline")
+    if not quiet:
+        print("OK    samples and tests match baseline")
 
 def compare(actual, expected):
     require(json.dumps(actual, sort_keys=True) == json.dumps(expected, sort_keys=True),

@@ -4,13 +4,13 @@
 
 **Can a coding agent fix a project without breaking the next file downstream?**
 
-**8 timed challenges · 5 difficulty levels · 135 sample files**
+**26 timed challenges · 6 difficulty levels · 135 sample files**
 
-Run the same task against different agents, time the first submission and reveal each check on camera. Full marks earn **KEEP**. A missed check earns **KILL**. All eight timed challenges run locally with Python 3.11+ and Git. Some optional exercises need additional tools.
+Run the same task against different agents, time the first submission and reveal each check on camera. Full marks earn **KEEP**. A missed check earns **KILL**. Pure-Python challenges run locally with Python 3.11+ (plus Git for Speedrun/Ripple); optional media, Node, and analytics challenges auto-enable when their tools are installed.
 
 ![Keep or Kill Studio showing an illustrative 6 of 7 Gauntlet result](docs/Studio.png)
 
-[YouTube frame](docs/YouTube.png) · [Shorts frame](docs/Shorts.png) · [Recording guide](DEMO.md) · [Pier Shop library](library/README.md) · [Tide samples](samples/README.md)
+[YouTube frame](docs/YouTube.png) · [Shorts frame](docs/Shorts.png) · [Head-to-Head](docs/Head-to-Head.png) · [X card](docs/X.png) · [Vertical matchup](docs/Matchup.png) · [Recording guide](DEMO.md) · [Pier Shop library](library/README.md) · [Tide samples](samples/README.md)
 
 The screenshots use example results. They do not rate a particular model.
 
@@ -24,10 +24,25 @@ The screenshots use example results. They do not rate a particular model.
 | [Price ripple](GAUNTLET.md#cascade) | Rename one SKU and propagate a 15% increase. | 5 |
 | [Rebuild](GAUNTLET.md#rebuild) | Recover missing SQLite, archive and manifest outputs. | 3 |
 | [Gauntlet](GAUNTLET.md#gauntlet) | Change 26 files, including a workbook, slide, document and release archive. | 7 |
+| [Backup recovery](GAUNTLET.md#recover) | Restore 28 files by matching anonymous backups to a SHA-256 manifest. | 6 |
+| **Polyglot price** (`polyglot`) | Raise the price 15% across 13 languages, Jupyter notebook, and Terraform. | 4 |
+| **Archive & mirror** (`archives`) | Propagate price change and rebuild `.gz`, `.bz2`, `.xz`, and `.tar` outputs. | 4 |
+| **Open docs & ebook** (`documents`) | Update `.odt`, `.ods`, `.odp`, `.epub`, `.ics`, `.vcf`, and SVG brand emblem. | 5 |
+| **3D & captions** (`meshes`) | Scale 3D triangle across OBJ/OFF/PLY/STL/glTF, sync SRT/VTT, `.env`, and JSONC. | 4 |
+| **Full Pier Shop** (`megagauntlet`) | Update all 49 stdlib-verifiable Pier Shop files in one timed attempt. | 10 |
+| **Columnar & DuckDB** (`analytics`) | Propagate SKU/price change into Parquet, Feather, and DuckDB (`pyarrow`, `duckdb`). | 3 |
+| **Media transcode** (`media_pack`) | Generate 22 image, audio, and video deliverables from 3 masters (`pillow`, `ffmpeg`). | 4 |
+| **Tide Lab** (`export`..`clip`) | All 10 original AgentFileLab single-file challenges, now integrated into Studio & CLI. | 1 each |
+
+## Coverage and tools
+
+All 111 Pier Shop files and 24 Tide samples participate as inputs, expected outputs or recovery targets. Backup recovery checks byte identity for 28 files across both collections. It does not compile components or render artwork. Full Pier Shop has 49 targets and a read-only stylesheet.
+
+For the full suite, put Git, Node.js, FFmpeg and ffprobe on PATH and run `python -m pip install pillow pyarrow duckdb` with the Python used by Studio. Restart Studio after installing tools. Studio lists missing tools by challenge. The media grader compares formats, image samples, audio characteristics and decoded frames within tolerances. Review playback separately.
 
 ## Explore the files
 
-Select **Library** in Studio to search 111 Pier Shop fixtures by filename, extension or reader. Click a file to follow inputs and downstream uses. [File Gauntlet](GAUNTLET.md) includes prompts, check groups and a dependency diagram. [Tide](samples/README.md) adds 24 files and ten optional CLI exercises. The two collections share some formats and artwork.
+Select **Library** in Studio to search 111 Pier Shop fixtures by filename, extension or reader. Click a file to follow inputs and downstream uses. [File Gauntlet](GAUNTLET.md) includes prompts, check groups and a dependency diagram. [Tide](samples/README.md) adds 24 files and ten timed exercises in Studio and the CLI. The two collections share some formats and artwork.
 
 ## Quick start
 
@@ -56,9 +71,10 @@ Extract the entire ZIP. On Windows double-click **Launch Studio.cmd**. On macOS 
 
 ### Recording controls and results
 
+- **Head-to-Head** toggles Studio into side-by-side comparison mode using saved `leaderboard.csv` runs. First passes and the current grader are selected by default. Only distinct runs with matching challenge, starting files, grader revision and check count can compete. Pick two contenders, choose **YouTube** (`1920 × 1080`), **X Card** (`1600 × 900`), or **Shorts** (`1080 × 1920`), then click **Export PNG** or **Copy X draft**.
 - **Reset timer** clears elapsed time and the unsaved verdict after confirmation. It preserves the files and saved results. Use **New run** to start from clean files.
 - **Sound off** is the default. Click it for locally synthesized check and verdict tones. Capture browser audio in your recorder.
-- **Save score** accepts the test date, tool, plan and notes. If you adjust the seconds, supply a reason. The CSV preserves both times. The timer and PNG always show measured time.
+- **Save score** accepts the test date, tool, plan and notes. If you adjust the seconds, supply a reason. The CSV preserves both times. The timer and single-run PNG show measured time. Head-to-Head uses scored time and marks corrections with an asterisk.
 - **Leaderboard** filters by challenge, attempt type and current grader. Fastest KEEP ranks passing submissions by scored seconds. An asterisk marks corrections. Select a model to inspect its details. For a first-pass comparison, choose one challenge, First only and Current grader.
 - Keep the same run, model and tool for retries. Save each subsequent result with the total number of follow-ups. A missing first score stays blank. A second zero-prompt entry for the same attempt is rejected. A preflight Verify is fine, but do not save it.
 - Existing seven-column CSV files are backed up as `leaderboard.legacy.csv` on migration. Old rows remain visible as Legacy. Save from one writer at a time. Keep score files private.
@@ -105,7 +121,7 @@ The revision is a SHA-256 digest of the grading modules, challenge definitions, 
 
 ## Harness tests
 
-Run `python -m unittest discover -v` for regression tests and `python verify.py audit` for all eight timed challenges. CI runs both on Windows, macOS and Linux. The root test_harness.py checks the benchmark itself. The tests/ directory contains the ten standalone lab.py exercises and their frozen inputs.
+Run `python -m unittest discover -v` and `node test_scorecard.js` for regression tests and `python verify.py audit` for all 26 timed challenges with their dependencies installed. CI runs both on Windows, macOS and Linux. The root test_harness.py checks the benchmark itself. The tests/ directory contains the ten standalone lab.py exercises and their frozen inputs.
 
 ## File Gauntlet CLI
 
@@ -116,7 +132,7 @@ python verify.py new gauntlet
 python verify.py gauntlet-001
 ```
 
-Audit validates the 111 library hashes and dependency paths. It tests all six Pier Shop starts, repairs and one mutation per check group plus Speedrun and Ripple reference repairs and mutations in temporary folders. Speedrun and Ripple use Git commit IDs. Pier Shop scores use a SHA-256 fingerprint of the prompt and starting files in the same leaderboard column. Compare identical challenges and fingerprints.
+Audit validates the 111 library hashes and dependency paths. It checks broken starts, reference repairs and mutations across the suite in temporary folders. Look for SKIP lines if tools are missing. Speedrun and Ripple use Git commit IDs. Pier Shop scores use a SHA-256 fingerprint of the prompt and starting files in the same leaderboard column. Compare identical challenges and fingerprints.
 
 ## Frozen Git history
 
@@ -193,3 +209,7 @@ Use a new conversation and fresh copy per attempt. Keep the model settings, tool
 ## Simple conversion practice
 
 Copy a source to a scratch folder before experimenting. Try converting takes.csv to NDJSON, TOML to YAML, Markdown to plain text or WAV to MP3. Compare with the corresponding [catalog](samples/README.md) file by content. Binary encoders may produce different bytes. These extra exercises are unscored.
+
+## Studio typography
+
+Studio bundles [Anton](studio/anton-OFL.txt) and [Space Grotesk](studio/spacegrotesk-OFL.txt) under the SIL Open Font License 1.1. Both work offline. Included fonts come from the [Google Fonts repository](https://github.com/google/fonts).

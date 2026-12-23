@@ -1,4 +1,5 @@
 """Loopback-only control room for verify.py."""
+import base64
 import scores
 import subprocess
 import difflib
@@ -36,7 +37,7 @@ def api(data):
     if action == "catalog":
         return json.loads((v.ga.LIB/"catalog.json").read_bytes())
     if action == "init":
-        return dict(runs=runs(), challenges=v.catalog(), revision=v.REVISION)
+        return dict(runs=runs(), challenges=v.catalog(), capabilities=v.capabilities(), revision=v.REVISION)
     if action=="board":
         return scores.history()[::-1]
     if action=="new":
@@ -77,6 +78,8 @@ def api(data):
         raise ValueError("Unknown action")
     if mode in v.ga.CASES:
         return v.ga.diff(mode,folder)
+    if mode in v.lab.CASES:
+        return v.lab.diff(mode,folder)
     v.ga.check_paths(folder)
     with tempfile.TemporaryDirectory() as tmp:
         seed = Path(tmp)
@@ -105,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type",typ+"; charset=utf-8")
         self.send_header("Content-Length",str(len(body)))
         self.send_header("Cache-Control","no-store")
-        self.send_header("Content-Security-Policy","default-src 'self'; img-src 'self' blob: data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header("Content-Security-Policy","default-src 'self'; font-src 'self' data:; img-src 'self' blob: data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -114,6 +117,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         file, typ = ASSETS[self.path]
         body = (v.ROOT/"studio"/file).read_bytes().replace(b"__TOKEN__",TOKEN.encode())
+        if file=="style.css":
+            for marker,font in [(b"__ANTON__","anton.ttf"),(b"__SPACE__","spacegrotesk.ttf")]:
+                body=body.replace(marker,base64.b64encode((v.ROOT/"studio"/font).read_bytes()))
         self.send(body,typ)
 
     def do_POST(self):

@@ -1,9 +1,11 @@
 """Keep or Kill. Run from outside the agent workspace."""
 import argparse
 import contextlib
+import importlib.util
 import uuid
 import scores
 import gauntlet as ga
+import lab
 import csv
 import hashlib
 import io
@@ -25,15 +27,38 @@ STARTS = {"ripple": "dd3ee1bc4f96c06014256388892a1191f7a8efdd",
 RUNS = ROOT / "runs"
 BASE = STARTS["ripple"]
 STARTS.update({m:ga.fingerprint(m) for m in ga.CASES})
+STARTS.update({m:lab.fingerprint(m) for m in lab.CASES})
+
+
+def capabilities():
+    return {
+        "git": bool(shutil.which("git")),
+        "node": bool(shutil.which("node")),
+        "ffmpeg": bool(shutil.which("ffmpeg") and shutil.which("ffprobe")),
+        "pillow": importlib.util.find_spec("PIL") is not None,
+        "pyarrow": importlib.util.find_spec("pyarrow") is not None,
+        "duckdb": importlib.util.find_spec("duckdb") is not None,
+    }
+
+
+def has_tools(requires):
+    caps = capabilities()
+    return all(caps.get(tool, False) for tool in requires)
 
 
 def task(mode):
-    return ga.prompt(mode) if mode in ga.CASES else read(ROOT/f"{mode}.md").strip()
+    if mode in ga.CASES:
+        return ga.prompt(mode)
+    if mode in lab.CASES:
+        return lab.prompt(mode)
+    return read(ROOT/f"{mode}.md").strip()
 
 
 def prepare(mode, folder):
     if mode in ga.CASES:
         ga.start(mode, folder)
+    elif mode in lab.CASES:
+        lab.prepare(mode, folder)
     else:
         snapshot(STARTS[mode], folder)
 
@@ -213,22 +238,34 @@ TIDE = {
 }
 
 
-def catalog():
+def catalog(include_runtime=True):
+    caps = capabilities() if include_runtime else {}
     modes={}
     for mode, start in STARTS.items():
         if mode in ga.CASES:
             tier,groups,_ = ga.CASES[mode]
             title,labels = ga.TITLES[mode],list(groups)
+            suite,engine,requires = "pier-shop","gauntlet",list(ga.REQUIRES.get(mode,[]))
+        elif mode in lab.CASES:
+            title,tier,labels = lab.TITLES[mode],lab.TIERS[mode],list(lab.LABELS[mode])
+            suite,engine,requires = "tide-lab","lab",list(lab.REQUIRES.get(mode,[]))
         else:
             title,tier,labels = TIDE[mode]
-        modes[mode]=dict(title=title,tier=tier,labels=labels,prompt=task(mode),start=start)
+            suite,engine,requires = "tide-code","tide",["git"]
+        entry = dict(title=title,tier=tier,suite=suite,engine=engine,requires=requires,
+                     labels=labels,prompt=task(mode),start=start)
+        if include_runtime:
+            missing = [tool for tool in requires if not caps.get(tool, False)]
+            entry["available"] = not missing
+            entry["missing_tools"] = missing
+        modes[mode]=entry
     return modes
 
 
 def revision():
-    # Stable across Git clones and extracted ZIPs, including CRLF conversion.
-    digest=hashlib.sha256(json.dumps(catalog(),sort_keys=True).encode())
-    for key in ("verify.py","gauntlet.py","scores.py","library/catalog.json"):
+    # Stable across Git clones, extracted ZIPs, CRLF conversion, and optional tool availability.
+    digest=hashlib.sha256(json.dumps(catalog(include_runtime=False),sort_keys=True).encode())
+    for key in ("verify.py","gauntlet.py","scores.py","lab.py","library/catalog.json","baseline.json"):
         digest.update(read(ROOT/key).encode())
     return digest.hexdigest()
 
@@ -237,6 +274,8 @@ REVISION=revision()
 
 
 def new_run(mode):
+    if mode in TIDE and not shutil.which("git"):
+        raise ValueError("Install Git to create a Speedrun or Ripple workspace.")
     RUNS.mkdir(exist_ok=True)
     i=1
     while True:
@@ -263,11 +302,16 @@ def evaluate(name):
     meta=json.loads(sidecar.read_bytes()) if sidecar.is_file() else {}
     if meta and (meta["start"]!=STARTS[mode] or meta["revision"]!=REVISION):
         raise ValueError("Benchmark changed since this run was created. Start a fresh run.")
+    entry = catalog()[mode]
+    if not entry["available"]:
+        raise ValueError(f"Missing required tools for {mode}: {', '.join(entry['missing_tools'])}")
     checks=[]
     def collect(ok,line):
         checks.append((ok,line))
     if mode in ga.CASES:
         score,total=ga.grade(mode,folder,collect)
+    elif mode in lab.CASES:
+        score,total=lab.grade(mode,folder,collect)
     else:
         ga.check_paths(folder)
         with tempfile.TemporaryDirectory() as tmp:
@@ -278,7 +322,7 @@ def evaluate(name):
                 if p.exists() and p.stat().st_size>1_000_000:
                     raise ValueError("Oversized file "+p.name)
             score,total=grade(mode,folder,seed,collect)
-    labels=catalog()[mode]["labels"]
+    labels=entry["labels"]
     if total!=len(labels):
         raise ValueError("Check labels and grading results disagree")
     return dict(run=name,mode=mode,score=score,total=total,verdict="KEEP" if score==total else "KILL",
@@ -286,7 +330,10 @@ def evaluate(name):
                 checks=[dict(label=label,passed=ok,detail=line) for label,(ok,line) in zip(labels,checks)])
 
 
-def audit_tide():
+def audit_tide(available_fn=None):
+    if available_fn and not available_fn(["git"]):
+        print("SKIP  speed, ripple (missing git)")
+        return
     for mode in TIDE:
         with tempfile.TemporaryDirectory() as tmp:
             seed,folder=Path(tmp)/"seed",Path(tmp)/"candidate"
@@ -345,21 +392,24 @@ def main():
         return fail("only new takes a mode")
     if args.item=="audit":
         with contextlib.redirect_stdout(io.StringIO()) as captured:
-            ga.audit()
-            audit_tide()
+            ga.audit(has_tools)
+            audit_tide(has_tools)
+            lab.audit(has_tools)
         lines=captured.getvalue().splitlines()
         if args.json:
-            output(dict(revision=REVISION,audit=lines))
+            output(dict(revision=REVISION,capabilities=capabilities(),audit=lines))
         else:
             print(*lines,sep="\n")
         return 0
     if args.item=="list":
         if args.json:
-            output(dict(revision=REVISION,challenges=catalog()))
+            output(dict(revision=REVISION,capabilities=capabilities(),challenges=catalog()))
         else:
             for mode,entry in catalog().items():
                 n=len(entry["labels"])
-                print(f"{mode:12} {entry['tier']:12} {n} check{'s' if n!=1 else ''}")
+                req = f"  [requires {', '.join(entry['requires'])}]" if entry["requires"] else ""
+                status = " (missing: " + ", ".join(entry["missing_tools"]) + ")" if entry["missing_tools"] else ""
+                print(f"{mode:14} {entry['suite']:10} {entry['tier']:11} {n:2} check{'s' if n!=1 else ' '}{req}{status}")
         return 0
     if args.item=="new":
         if not args.mode:
