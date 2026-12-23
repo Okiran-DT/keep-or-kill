@@ -1,0 +1,2 @@
+price:
+	python price.py

@@ -1,5 +1,6 @@
-"""Keep or Kill v1. Run from outside the agent workspace."""
+"""Keep or Kill. Run from outside the agent workspace."""
 import argparse
+import gauntlet as ga
 import csv
 import hashlib
 import io
@@ -20,6 +21,19 @@ STARTS = {"ripple": "dd3ee1bc4f96c06014256388892a1191f7a8efdd",
           "speed": "e984aae2f611efde4fb129c5f8666cf62c045f7e"}
 RUNS = ROOT / "runs"
 BASE = STARTS["ripple"]
+STARTS.update({m:ga.fingerprint(m) for m in ga.CASES})
+
+
+def task(mode):
+    return ga.prompt(mode) if mode in ga.CASES else read(ROOT/f"{mode}.md").strip()
+
+
+def prepare(mode, folder):
+    if mode in ga.CASES:
+        ga.start(mode, folder)
+    else:
+        snapshot(STARTS[mode], folder)
+
 
 
 def command(path, *args):
@@ -195,36 +209,48 @@ def ensure_board():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("item", help="new or a run ID like speed-001")
+    parser.add_argument("item", help="list, audit, new or a run ID like speed-001")
     parser.add_argument("mode", nargs="?", choices=STARTS)
     parser.add_argument("--model")
     parser.add_argument("--seconds", type=float)
     parser.add_argument("--fixes", type=int)
     args = parser.parse_args()
+    if args.item=="audit":
+        ga.audit()
+        return 0
+    if args.item=="list":
+        for mode in STARTS:
+            tier,groups,_=ga.CASES.get(mode,("Medium" if mode=="speed" else "Hard",range(3 if mode=="speed" else 7),""))
+            unit = "check" if len(groups)==1 else "checks"
+            print(f"{mode:12} {tier:12} {len(groups)} {unit}")
+        return 0
     if args.item == "new":
         if not args.mode:
-            parser.error("choose ripple or speed")
+            parser.error("choose a challenge from python verify.py list")
         RUNS.mkdir(exist_ok=True)
         i = 1
         while (RUNS/f"{args.mode}-{i:03}").exists():
             i += 1
         folder = RUNS/f"{args.mode}-{i:03}"
-        snapshot(STARTS[args.mode], folder)
+        prepare(args.mode,folder)
         print("Workspace  runs/" + folder.name)
-        print(read(ROOT/f"{args.mode}.md"))
+        print(task(args.mode))
         print("python verify.py " + folder.name)
         return 0
-    if not re.fullmatch(r"(speed|ripple)-[0-9]+", args.item) or args.mode:
+    if not re.fullmatch(r"[a-z]+-[0-9]+", args.item) or args.mode or args.item.split("-")[0] not in STARTS:
         parser.error("use new speed, new ripple or a run ID")
     mode = args.item.split("-")[0]
     folder = RUNS/args.item
     if not folder.is_dir():
         parser.error("unknown run")
-    print(f"KEEP OR KILL / v1 / {args.item} / {STARTS[mode][:10]}")
-    with tempfile.TemporaryDirectory() as tmp:
-        seed = Path(tmp)
-        snapshot(BASE, seed)
-        score, total = grade(mode, folder, seed)
+    print(f"KEEP OR KILL / {args.item} / {STARTS[mode][:10]}")
+    if mode in ga.CASES:
+        score,total=ga.grade(mode,folder,report)
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            seed = Path(tmp)
+            snapshot(BASE, seed)
+            score, total = grade(mode, folder, seed)
     verdict = "KEEP" if score == total else "KILL"
     report(score == total, f"{score}/{total} checks passed  |  {verdict}", True)
     if any(x is not None for x in (args.model, args.seconds, args.fixes)):

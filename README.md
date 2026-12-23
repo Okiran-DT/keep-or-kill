@@ -2,11 +2,13 @@
 
 **Can a coding agent fix a project without breaking the next file downstream?**
 
-Run the same task against different agents, time the first submission and reveal each check on camera. Full marks earn **KEEP**. A missed check earns **KILL**. Everything runs locally with Python 3.11+ and Git.
+**8 timed challenges · 5 difficulty levels · 135 sample files**
 
-![Keep or Kill Studio showing an illustrative 6 of 7 Ripple result](docs/Studio.png)
+Run the same task against different agents, time the first submission and reveal each check on camera. Full marks earn **KEEP**. A missed check earns **KILL**. All eight timed challenges run locally with Python 3.11+ and Git. Some optional exercises need additional tools.
 
-[YouTube frame](docs/YouTube.png) · [Shorts frame](docs/Shorts.png) · [Recording guide](DEMO.md) · [Sample catalog](samples/README.md)
+![Keep or Kill Studio showing an illustrative 6 of 7 Gauntlet result](docs/Studio.png)
+
+[YouTube frame](docs/YouTube.png) · [Shorts frame](docs/Shorts.png) · [Recording guide](DEMO.md) · [Pier Shop library](library/README.md) · [Tide samples](samples/README.md)
 
 The screenshots use example results. They do not rate a particular model.
 
@@ -14,6 +16,16 @@ The screenshots use example results. They do not rate a particular model.
 | --- | --- | --- |
 | [Speedrun](speed.md) | Repair a config path, CSV header and exporter in a broken release. | 3 |
 | [Ripple](ripple.md) | Migrate seconds to milliseconds while preserving the public page. | 7 |
+| [Repair](GAUNTLET.md#repair) | Fix a single corrupted price feed. | 1 |
+| [Convert](GAUNTLET.md#convert) | Transform CSV into three interoperable formats. | 3 |
+| [Detective](GAUNTLET.md#detective) | Locate three hidden inconsistencies in a release. | 3 |
+| [Price ripple](GAUNTLET.md#cascade) | Rename one SKU and propagate a 15% increase. | 5 |
+| [Rebuild](GAUNTLET.md#rebuild) | Recover missing SQLite, archive and manifest outputs. | 3 |
+| [Gauntlet](GAUNTLET.md#gauntlet) | Change 26 files, including a workbook, slide, document and release archive. | 7 |
+
+## Explore the files
+
+Select **Library** in Studio to search 111 Pier Shop fixtures by filename, extension or reader. Click a file to follow inputs and downstream uses. [File Gauntlet](GAUNTLET.md) includes prompts, check groups and a dependency diagram. [Tide](samples/README.md) adds 24 files and ten optional CLI exercises. The two collections share some formats and artwork.
 
 ## Quick start
 
@@ -32,13 +44,13 @@ Expect **0/3** on the first check. Give the agent only the generated folder and 
 
 Extract the entire ZIP. Double-click **Launch Studio.cmd** in the extracted project folder. Python 3.11+ and Git must be on PATH. The launcher opens a local page in your default browser. If it stays closed, open the address printed in the launcher window. Leave that window open while recording and close it to stop the server.
 
-1. Enter a model name, choose Ripple or Speedrun and select **New run**. Use **Open folder** or **Copy workspace path** to give the agent only this workspace. **Copy prompt** copies the fixed task.
+1. Enter a model name, choose a challenge and select **New run**. Use **Open folder** or **Copy workspace path** to give the agent only this workspace. **Copy prompt** copies the fixed task.
 2. Choose **YouTube** (16:9) or **Shorts** (9:16). **On air** hides the controls. It does not record or stream. Use your screen recorder and crop any black bars to the picture. The portrait layout reserves space below and to the right for platform overlays.
 3. With Studio focused, press **Space** to start when submitting the prompt. Press **Space** again at the first submission. **F** toggles On air and **Esc** exits. Keyboard shortcuts are local to the page.
 4. Inspect **View diff** before running code. **V** or **Verify** stops the clock if needed and runs the same Python checks as the CLI. It executes the candidate with your permissions. Use a disposable environment for untrusted code.
 5. Choose **Save to leaderboard** and enter the number of follow-up prompts. Scores share leaderboard.csv with the CLI. Close the CSV in Excel before saving. **Export PNG** downloads the clean current frame at 1920 × 1080 or 1080 × 1920.
 
-**Recent runs** reopens a folder, including CLI runs. The timer and unsaved scores reset on reload or changing runs. New runs preserve earlier files. The diff covers the seven benchmark files. Review any additional files separately. The original ten independent exercises remain available via lab.py.
+**Recent runs** reopens a folder, including CLI runs. The timer and unsaved scores reset on reload or changing runs. New runs preserve earlier files. The diff covers the expected workspace files. Binary changes show byte counts. Review any additional files separately. The original ten independent exercises remain available via lab.py.
 
 ## Run the benchmark from the CLI
 
@@ -55,7 +67,7 @@ python verify.py ripple-001
 ```
 
 1. Use the ID printed by new. A fresh Speed run scores 0/3. A fresh Ripple run scores 0/7 because the working release still uses the old schema.
-2. Give the agent only the folder under runs/ for that ID. Paste the printed [Speed prompt](speed.md) or [Ripple prompt](ripple.md) verbatim. Start timing when you send it. Stop at the first submitted fix.
+2. Give the agent only the folder under runs/ for that ID. Paste the printed task verbatim. Start timing when you send it. Stop at the first submitted fix.
 3. Review the changes and rerun the same scoring command from this folder. Full marks earn KEEP and exit 0. Anything less earns KILL and exit 1. Color appears in supported interactive terminals. Use NO_COLOR to disable it.
 4. For the next agent repeat new. It extracts the same pinned files each time, omitting .git and preserving previous attempts. No reset required.
 
@@ -66,6 +78,17 @@ python verify.py ripple-001 --model "Model name" --seconds 42.5 --fixes 0
 ```
 
 Each logged grading appends one row to a local `leaderboard.csv` created from [the empty template](leaderboard.example.csv). Time and follow-up prompt count are self-reported. Use zero fixes for first submissions. Record any assisted retry separately. Compare scores within the same task and version. Keep the hardware, tool access, time limit, model settings and prompt constant where possible. Note deviations in the post. See [recording guide](DEMO.md).
+
+## File Gauntlet CLI
+
+```sh
+python verify.py list
+python verify.py audit
+python verify.py new gauntlet
+python verify.py gauntlet-001
+```
+
+Audit validates the 111 library hashes and dependency paths. It tests all six Pier Shop starts, repairs and one mutation per check group in temporary folders. Speedrun and Ripple use Git commit IDs. Pier Shop scores use a SHA-256 fingerprint of the prompt and starting files in the same leaderboard column. Compare identical challenges and fingerprints.
 
 ## Frozen Git history
 
@@ -78,7 +101,7 @@ git clone -c core.autocrlf=false arena.bundle history
 git -C history diff baseline origin/broken
 ```
 
-Keep the grader outside the agent workspace. It executes candidate Python in temporary folders with your permissions. These folders offer no sandbox. Review submitted code and use a disposable environment for untrusted agents. Only the seven original filenames are staged. Additional helpers are unsupported. Inspect extra edits manually. Keep runs, private notes and real leaderboard entries out of any public release.
+Keep the grader outside the agent workspace. It executes candidate Python in temporary folders with your permissions. These folders offer no sandbox. Review submitted code and use a disposable environment for untrusted agents. For Speedrun and Ripple only the seven original filenames are staged. Additional helpers are unsupported. Inspect extra edits manually. Keep runs, private notes and real leaderboard entries out of any public release.
 
 ## Scoring rules
 

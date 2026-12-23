@@ -27,13 +27,15 @@ def runs():
     if not v.RUNS.exists():
         return []
     return sorted([p.name for p in v.RUNS.iterdir() if p.is_dir() and
-                   re.fullmatch(r"(ripple|speed)-[0-9]+",p.name)], reverse=True)
+                   re.fullmatch(r"[a-z]+-[0-9]+",p.name) and p.name.split("-")[0] in v.STARTS], reverse=True)
 
 
 def api(data):
     action = data["action"]
+    if action == "catalog":
+        return json.loads((v.ga.LIB/"catalog.json").read_bytes())
     if action == "init":
-        return dict(runs=runs(), prompts={m:v.read(v.ROOT/f"{m}.md").strip() for m in v.STARTS})
+        return dict(runs=runs(), prompts={m:v.task(m) for m in v.STARTS})
     if action == "board":
         v.ensure_board()
         with BOARD.open(encoding="utf-8-sig", newline="") as stream:
@@ -50,7 +52,7 @@ def api(data):
                 break
             except FileExistsError:
                 i += 1
-        v.snapshot(commit, folder)
+        v.prepare(mode,folder)
         return folder.name
     name = data["run"]
     if name not in runs():
@@ -83,6 +85,15 @@ def api(data):
                 "KEEP" if score==total else "KILL",name,v.STARTS[mode]])
         del RESULTS[name]
         return True
+    if mode in v.ga.CASES:
+        if action=="diff":
+            return v.ga.diff(mode,folder)
+        if action=="verify":
+            checks=[]
+            v.ga.grade(mode,folder,lambda ok,line:checks.append([ok,line]))
+            RESULTS[name]=dict(ticket=secrets.token_hex(16),checks=checks)
+            return RESULTS[name]
+        raise ValueError("Unknown action")
     with tempfile.TemporaryDirectory() as tmp:
         seed = Path(tmp)
         v.snapshot(v.BASE if action=="verify" else v.STARTS[mode],seed)

@@ -1,0 +1,8 @@
+{
+  "name": "pier-shop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --check products.js"
+  }
+}

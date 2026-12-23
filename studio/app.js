@@ -1,6 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id), navy="#0D1526", slate="#16223B", copper="#C87A3B", brightCopper="#E0914C", green="#16A34A", red="#DC2626", white="#F4F1EA", grey="#94A3B8";
-const labels={ripple:["CSV migration","Configuration","Public playlist","HTML rebuild","Edge cases","Regression tests","Documentation"],speed:["Config path","CSV schema","Exporter & tests"]};
+const titles={"cascade": "Price ripple", "repair": "Repair", "convert": "Convert", "detective": "Detective", "rebuild": "Rebuild", "gauntlet": "Gauntlet"};
+const labels={...{"repair": ["Price feed"], "convert": ["JSON array", "Tabular", "Line records"], "detective": ["Settings", "Price feed", "Storefront"], "cascade": ["Source", "Public feeds", "Storefront", "Release copy", "Settings"], "rebuild": ["Database", "Archive", "File sizes"], "gauntlet": ["Catalog", "Storefront", "Release settings", "Print & support", "Data feeds", "Storage", "Delivery"]},ripple:["CSV migration","Configuration","Public playlist","HTML rebuild","Edge cases","Regression tests","Documentation"],speed:["Config path","CSV schema","Exporter & tests"]};
 const esc=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 const short=(s,n)=>Array.from(s).length>n?Array.from(s).slice(0,n-1).join("")+"…":s;
 let run="",mode="ripple",tall=false,busy=false,result=null,reveal=0,elapsed=0,since=0,info,notice;
@@ -42,9 +43,9 @@ function draw(){
  const size=(tall?58:80)*Math.min(1,8/time(ms()).length);
  s+=text(cx,cy-(tall?47:65),"ELAPSED TIME",tall?14:17,grey,700,"middle",3);
  s+=text(cx,cy+18,time(ms()),size,white,700,"middle",-3,"Consolas,monospace");
- s+=text(cx,cy+(tall?60:78),mode==="ripple"?"RIPPLE TEST":"SPEEDRUN",tall?19:23,accent,800,"middle",2);
+ s+=text(cx,cy+(tall?60:78),(titles[mode]||(mode==="ripple"?"Ripple test":"Speedrun")).toUpperCase(),tall?19:23,accent,800,"middle",2);
  s+=text(cx,cy+r-9,run?run.toUpperCase():"NEW SESSION",tall?15:18,grey,600,"middle",2,"Consolas,monospace");
- const x=tall?p:596,width=w-p-x,y=tall?488:164,step=tall?(n===7?45:103):(n===7?58:132);
+ const x=tall?p:596,width=w-p-x,y=tall?488:164,step=Math.floor((tall?315:406)/Math.max(3,n));
  s+=text(x,y,"CHECKS",tall?16:19,grey,700,"start",3)+text(w-p,y,(shown.length?passed:"–")+" / "+n,tall?22:26,accent,800,"end");
  items.forEach((item,i)=>{
   const yy=y+15+step*i,rh=step-6,mid=yy+rh/2,ok=shown[i]?.[0],color=ok===undefined?brightCopper:ok?green:red;
@@ -59,6 +60,11 @@ function draw(){
    s+=rect(px,py,pw,ph,color,6)+text(px+pw/2,mid+(tall?5:6),ok?"PASS":"FAIL",tall?14:16,white,800,"middle",1);
   }
  });
+ if(n===1){
+  s+=text(x,y+step+62,"RESTORE THE PRICE FEED",tall?18:22,brightCopper,700);
+  s+=text(x,y+step+103,"CSV   →   JSON",tall?25:32,white,700);
+  s+=text(x,y+step+139,"Preserve IDs, cents and row order.",tall?18:22,grey,500);
+ }
  const bottom=tall?851:607,bar=(w-2*p-7*(n-1))/n;
  for(let i=0;i<n;i++)s+=rect(p+i*(bar+7),bottom,bar,7,shown[i]?(shown[i][0]?green:red):"#243454",3);
  s+=text(p,bottom+(tall?50:65),done?passed+" OF "+n+" PASSED":busy?"VERIFYING":since?"ON THE CLOCK":elapsed?"TIME LOCKED":"AWAITING RUN",tall?17:22,grey,700,"start",1.4);
@@ -78,7 +84,7 @@ function sync(){
  $("save").disabled=!result?.ticket||busy;
  $("workspace").textContent=run||"Workspace";
  $("review").textContent=result?"Details & diff":"View diff";
- $("hint").textContent=!run?"Create a run, then give the agent only its new folder.":active?"Stop at the first submission. Review edits before verifying.":result?"Verification complete. Export a PNG or inspect the checks.":"Verify executes local Python. Review the agent’s edits first.";
+ $("hint").textContent=!run?"Create a run, then give the agent only its new folder.":active?"Stop at the first submission. Review edits before verifying.":result?"Verification complete. Export a PNG or inspect the checks.":"Inspect changes before verifying. Speedrun and Ripple execute local Python.";
  $("wide").classList.toggle("selected",!tall);$("tall").classList.toggle("selected",tall);
  document.body.classList.toggle("portrait",tall);draw();
 }
@@ -177,3 +183,38 @@ document.onkeydown=e=>{
  if(e.code==="KeyF")air();
 };
 sync();api("init").then(data=>{info=data;sync()});
+
+$("library").onclick=async()=>{
+ const catalog=await api("catalog"),keys=Object.keys(catalog).sort();
+ function detail(key){
+  const entry=catalog[key];
+  content.replaceChildren();
+  add("button","← Back to results").onclick=list;
+  add("h3",key,"good");add("p",entry.purpose+"  Reader · "+entry.reader);
+  for(const [label,paths] of [["Inputs",entry.inputs],["Used by",keys.filter(k=>catalog[k].inputs.includes(key))]]){
+   add("h4",label);
+   if(!paths.length)add("p",label==="Inputs"?"Original source":"No catalog dependents");
+   for(const p of paths)add("button",p).onclick=()=>detail(p)
+  }
+  content.scrollTop=0;
+ }
+ let q="";
+ function list(){
+  content.replaceChildren();
+  const box=add("input","","lookup");
+  box.placeholder="Find a file, format or tool";box.value=q;box.setAttribute("aria-label",box.placeholder);
+  function filter(){
+   q=box.value;
+   while(content.lastChild!==box)content.lastChild.remove();
+   const found=keys.filter(k=>[k,catalog[k].purpose,catalog[k].reader].join(" ").toLowerCase().includes(q.trim().toLowerCase()));
+   add("p",found.length+" of "+keys.length+" files · Select a file to explore dependencies.");
+   for(const key of found){
+    const button=add("button",key,"fixture"),desc=document.createElement("span");
+    desc.textContent=catalog[key].purpose;button.append(desc);button.onclick=()=>detail(key);
+   }
+   content.scrollTop=0
+  }
+  box.oninput=filter;filter();box.focus()
+ }
+ modal("Pier Shop · File library");list()
+};

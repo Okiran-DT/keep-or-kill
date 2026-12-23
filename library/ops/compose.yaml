@@ -1,0 +1,5 @@
+services:
+  price:
+    build:
+      context: ..
+      dockerfile: ops/Dockerfile

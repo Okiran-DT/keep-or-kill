@@ -1,0 +1,8 @@
+name: Price check
+on: [push]
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python library/code/price.py

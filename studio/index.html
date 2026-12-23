@@ -1,12 +1,12 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Keep or Kill · Studio</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
-<body><header><strong><i>///</i> STUDIO</strong><nav><button id="board">Leaderboard</button><button id="png">Export PNG</button><button id="full">⛶ &nbsp; On air</button></nav></header>
+<body><header><strong><i>///</i> STUDIO</strong><nav><button id="library">Library</button><button id="board">Leaderboard</button><button id="png">Export PNG</button><button id="full">⛶ &nbsp; On air</button></nav></header>
 <main><div id="monitor"></div>
 <aside>
 <div class="section"><b>Run setup</b><button id="history">Recent runs</button></div>
 <label>Model<input id="model" maxlength="48" placeholder="Enter model name" autocomplete="off"></label>
-<label>Challenge<select id="mode"><option value="ripple">Ripple test · 7 checks</option><option value="speed">Speedrun · 3 checks</option></select></label>
+<label>Challenge · difficulty · checks<select id="mode"><option value="ripple">Ripple · Hard · 7</option><option value="speed">Speedrun · Medium · 3</option><option value="repair">Repair · Easy · 1</option><option value="convert">Convert · Medium · 3</option><option value="detective">Detective · Medium · 3</option><option value="cascade">Price ripple · Hard · 5</option><option value="rebuild">Rebuild · Expert · 3</option><option value="gauntlet">Gauntlet · Nightmare · 7</option></select></label>
 <div class="pair" id="format"><button id="wide" class="selected">16:9 &nbsp; YouTube</button><button id="tall">9:16 &nbsp; Shorts</button></div>
 <button id="create">＋ &nbsp; New run</button>
 <div class="section"><b id="workspace">Workspace</b><button id="review">View diff</button></div>
@@ -16,6 +16,6 @@
 <button id="save">Save to leaderboard</button>
 <small id="hint">Create a run, then give the agent only its new folder. Review edits before verifying.</small>
 </aside></main>
-<footer><span>LOCAL STUDIO &nbsp; / &nbsp; V1</span><span>Space &nbsp; Start / stop &nbsp; · &nbsp; V &nbsp; Verify &nbsp; · &nbsp; F &nbsp; On air &nbsp; · &nbsp; Esc &nbsp; Exit</span></footer>
+<footer><span>KEEP OR KILL &nbsp; / &nbsp; LOCAL</span><span>Space &nbsp; Start / stop &nbsp; · &nbsp; V &nbsp; Verify &nbsp; · &nbsp; F &nbsp; On air &nbsp; · &nbsp; Esc &nbsp; Exit</span></footer>
 <dialog><div class="section"><b id="title"></b><button id="close">Close ×</button></div><div id="content"></div></dialog>
 <div id="toast" role="status"></div></body></html>

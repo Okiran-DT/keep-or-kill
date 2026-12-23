@@ -1,0 +1,883 @@
+{
+  "data/products.csv": {
+    "purpose": "Master inventory with string IDs and integer USD cents.",
+    "inputs": [],
+    "reader": "UTF-8 editor",
+    "sha256": "5abc9e6260dc8bda5738f21dceb748103ba7f6d58d03016490e1354f9af63b75"
+  },
+  "data/products.json": {
+    "purpose": "Public catalog for clients.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "f03cdd5b81036dfc68f0540a770ff64dee9b21c60a7e9f47e17f582a95c27b9f"
+  },
+  "data/products.tsv": {
+    "purpose": "Spreadsheet import.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "3ac4c65d599c2c526d499e35c63cdfc795a43a71383c26046b4093f565519710"
+  },
+  "data/products.jsonl": {
+    "purpose": "Streaming records for jsonl consumers.",
+    "inputs": [
+      "data/products.json"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "76e6cf14f757232abfba9806716b2e973f0087a05d6d884be0c7467779e2f211"
+  },
+  "data/products.ndjson": {
+    "purpose": "Streaming records for ndjson consumers.",
+    "inputs": [
+      "data/products.json"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "76e6cf14f757232abfba9806716b2e973f0087a05d6d884be0c7467779e2f211"
+  },
+  "data/products.xml": {
+    "purpose": "Partner feed.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "5c2f65766c37d4b582677f206be4121c0ff2fd472a7cbf16bff413fff9f1c942"
+  },
+  "data/feed.rss": {
+    "purpose": "Featured product syndication.",
+    "inputs": [
+      "data/products.json"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "7b32e915784d9e5db648d1c4999772286382c55ebe4d6582710a74cc1e7bc91e"
+  },
+  "data/featured.geojson": {
+    "purpose": "Fictional pickup point at zero coordinates.",
+    "inputs": [
+      "data/products.json"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "2b762030af60c0628eb6081ecac09caf38dc92694dd9ea0b905fd0f516571be1"
+  },
+  "data/seed.sql": {
+    "purpose": "Load an empty inventory database.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "03cba4ef716f6d3564ac5092f2eb2b5ca9617745559c92aad3dab1e94616a88d"
+  },
+  "data/shop.sqlite": {
+    "purpose": "Local stock database.",
+    "inputs": [
+      "data/seed.sql"
+    ],
+    "reader": "SQLite",
+    "sha256": "ebba1c5fdc58c1edae0a274e3f8b438794da9e5f9c44e65080b87e4c60574c3b"
+  },
+  "config/shop.toml": {
+    "purpose": "Featured SKU for checkout.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "3c005cc1be4255705f82ff9ca43dbac9b0aeeeee4edde8266c94862800b506c6"
+  },
+  "config/shop.ini": {
+    "purpose": "Legacy checkout settings.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "4f2e1f530f3188627e020b23220b24fb418e788bdc628d31b17fbf7b97bc6aaa"
+  },
+  "config/shop.yaml": {
+    "purpose": "Deployment settings.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "c7e11f5ed17f7adc79e4b7f4d42d118b43d9f3c6b3a463465d834767482dd64b"
+  },
+  "config/shop.env": {
+    "purpose": "Example process settings.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "9be3579bb7955fc4b6005518ebab145d1739ebe6276ab7ccf147ef1f16db2c68"
+  },
+  "config/shop.jsonc": {
+    "purpose": "Editor-friendly settings.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "dba9847a6ed8734ebeb57f529c484520232c8c0f418b8284f90a852f6aafd871"
+  },
+  "web/index.html": {
+    "purpose": "Static price board.",
+    "inputs": [
+      "data/products.json",
+      "web/style.css"
+    ],
+    "reader": "Browser",
+    "sha256": "d9baa3a4e4d142ab611d059c7fa0952bca32c4d59838e3b2a32f515bb9dc9a51"
+  },
+  "web/style.css": {
+    "purpose": "Storefront typography and pricing colors.",
+    "inputs": [
+      "web/style.scss"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "a500ba4bcb3ea9c0742c6b67b926fb86ecd9f3689d32e188312c2dce21a80c78"
+  },
+  "web/style.scss": {
+    "purpose": "Stylesheet source.",
+    "inputs": [],
+    "reader": "Sass",
+    "sha256": "1c9e96ecf5f60eb51cf148643cf6ed54915b83a504501d6020e10296ee3574dd"
+  },
+  "web/products.js": {
+    "purpose": "ES module inventory.",
+    "inputs": [
+      "data/products.json"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "75891f6959d15bbe59a0ad07335314c0ee420675b7a20ea460a047dfb392ef91"
+  },
+  "web/card.ts": {
+    "purpose": "Typed featured record.",
+    "inputs": [
+      "data/products.json"
+    ],
+    "reader": "TypeScript",
+    "sha256": "00aaeee705ee27917e608dd6f887307c2f37fae41ef3c3ed31c32bd40d3bc31f"
+  },
+  "web/Card.jsx": {
+    "purpose": "Product tile component.",
+    "inputs": [
+      "web/products.js"
+    ],
+    "reader": "React",
+    "sha256": "5cdb0f428a222987c02fc7e688707de56f9297595a1a4d6992649da24ef0ba0a"
+  },
+  "web/Card.tsx": {
+    "purpose": "Product tile component.",
+    "inputs": [
+      "web/card.ts"
+    ],
+    "reader": "React + TypeScript",
+    "sha256": "604139be73f36879ea7b7dd51c281791ac72842d640268e0bf9e4388312b8e44"
+  },
+  "web/Card.vue": {
+    "purpose": "Product tile component.",
+    "inputs": [
+      "web/products.js"
+    ],
+    "reader": "Vue 3",
+    "sha256": "efa33c228c08a661be22a9c4f248073690e1f326e93e619cfbd3a29f23a09319"
+  },
+  "web/Card.svelte": {
+    "purpose": "Product tile component.",
+    "inputs": [
+      "web/products.js"
+    ],
+    "reader": "Svelte",
+    "sha256": "4ffb07bc9b4b64c788ddbc6eabb6e0b8ee7cb2a34c0cd55d9c7e790c1e25a4d7"
+  },
+  "web/package.json": {
+    "purpose": "ES module package and syntax check.",
+    "inputs": [
+      "web/products.js"
+    ],
+    "reader": "Node.js",
+    "sha256": "1bc8c6e6e8156590a961b7afd1c9a017d59a6503af8b5dfee1a22ee1fe86e84c"
+  },
+  "docs/prices.md": {
+    "purpose": "Release notes.",
+    "inputs": [
+      "data/products.json"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "4f45ba18b09c1d36f068b29897396a99c92c2e27e1c0fee2901a8a9dc00daf7c"
+  },
+  "docs/prices.txt": {
+    "purpose": "Plain price card.",
+    "inputs": [
+      "docs/prices.md"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "fa39cc0612328ee13e136bb4ea2f6846f508d5338d97fb35674faaee2306f814"
+  },
+  "docs/prices.rtf": {
+    "purpose": "Rich text counter card.",
+    "inputs": [
+      "docs/prices.txt"
+    ],
+    "reader": "Word processor",
+    "sha256": "25ea79a8eb1bdb71723c7ebb11cb6c51d4a25acf297c4a01c42d945ca1aae11c"
+  },
+  "docs/prices.tex": {
+    "purpose": "Typeset counter card.",
+    "inputs": [
+      "docs/prices.txt"
+    ],
+    "reader": "LaTeX",
+    "sha256": "10dc142c455982e71bebf8603b287bba07a0b9c0948ba17461a0c992b60a0750"
+  },
+  "release/featured.txt": {
+    "purpose": "Window label.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "be58a1f5e781c7407f6b8ee9b4574bf64a8f64fe30a19f61bf34760f9b029790"
+  },
+  "release/manifest.json": {
+    "purpose": "Byte sizes for release validation.",
+    "inputs": [
+      "data/products.json",
+      "web/index.html",
+      "docs/prices.md"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "c80a9eafbbe03d22616c91de1a93ddb22c73dd3e9db7470554adb8ef1c4ecc99"
+  },
+  "release/shop.zip": {
+    "purpose": "Three-file product handoff.",
+    "inputs": [
+      "data/products.json",
+      "web/index.html",
+      "docs/prices.md"
+    ],
+    "reader": "ZIP reader",
+    "sha256": "abcc2d6a2e24b110176b382ba9f38cefa7db3380f7624adfe4745179b4c165b2"
+  },
+  "data/products.parquet": {
+    "purpose": "Typed columnar inventory.",
+    "inputs": [
+      "data/products.json"
+    ],
+    "reader": "PyArrow",
+    "sha256": "c1d1cd84295c74d18ded6147094e633a981dc4c81c285e313e42ea3527aaca95"
+  },
+  "data/products.feather": {
+    "purpose": "Typed columnar inventory.",
+    "inputs": [
+      "data/products.json"
+    ],
+    "reader": "PyArrow",
+    "sha256": "b6b88d968d93e6e7a2a6f4876a00c900c226f02d7049d46bb6762b11de42b153"
+  },
+  "data/shop.duckdb": {
+    "purpose": "Analytics snapshot.",
+    "inputs": [
+      "data/seed.sql"
+    ],
+    "reader": "DuckDB",
+    "sha256": "1f9c9c790f01b78aa670105e05f3825a1ae97ac8193c7f90015af535aa9242b6"
+  },
+  "release/products.csv.gz": {
+    "purpose": "Compressed master CSV.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "Python stdlib",
+    "sha256": "af3c9253c1f215cdc87e8a2265174e3ff0da73d0d30762c406430b3c3cf4c6f2"
+  },
+  "release/products.csv.xz": {
+    "purpose": "Compressed master CSV.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "Python stdlib",
+    "sha256": "f6992a58f51195988bb95487b6808ed92f32fa34a3ee95b660b9bdba7d8b31fe"
+  },
+  "release/products.csv.bz2": {
+    "purpose": "Compressed master CSV.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "Python stdlib",
+    "sha256": "2cd1ffb66d0d3371fe9b028475004892e7b6293f469ec907bec8d7c02e39c288"
+  },
+  "release/shop.tar": {
+    "purpose": "Catalog distribution.",
+    "inputs": [
+      "data/products.json"
+    ],
+    "reader": "tar",
+    "sha256": "25dfab51d296d36d971eafe2b148ceb4d68da934120fe5af5fd076663d9302bc"
+  },
+  "release/shop.7z": {
+    "purpose": "Compressed catalog.",
+    "inputs": [
+      "data/products.json"
+    ],
+    "reader": "7-Zip",
+    "sha256": "8de7cd87cf5130db198ceaba97629d9752a6d205c2599c0533bee45f86e37dcc"
+  },
+  "images/pier.png": {
+    "purpose": "Harbor campaign artwork.",
+    "inputs": [],
+    "reader": "Pillow with AVIF",
+    "sha256": "f55572aefc0a2eb6e2bf8373f06ea13b2a7f1b0fd7cd49d7e183c15db12721fe"
+  },
+  "images/pier.jpg": {
+    "purpose": "Harbor campaign artwork.",
+    "inputs": [
+      "images/pier.png"
+    ],
+    "reader": "Pillow with AVIF",
+    "sha256": "5629bc11f384aa55227f81b4ad085ed2fee6f4d642022c43974e2d7c5a697dc0"
+  },
+  "images/pier.webp": {
+    "purpose": "Harbor campaign artwork.",
+    "inputs": [
+      "images/pier.png"
+    ],
+    "reader": "Pillow with AVIF",
+    "sha256": "772debff761b9fbf4609f8493a53dbdb00d6bd682634bafc87150e06a5692f13"
+  },
+  "images/pier.gif": {
+    "purpose": "Harbor campaign artwork.",
+    "inputs": [
+      "images/pier.png"
+    ],
+    "reader": "Pillow with AVIF",
+    "sha256": "4164a43be8f36bc3f5e1a14392852368303805c4acf0d89d8ade4b34ef236036"
+  },
+  "images/pier.tiff": {
+    "purpose": "Harbor campaign artwork.",
+    "inputs": [
+      "images/pier.png"
+    ],
+    "reader": "Pillow with AVIF",
+    "sha256": "410b9b99c70169d6be98d61f2dbe8f2abd6ce2b114eef6236bcddac4b5c8fd29"
+  },
+  "images/pier.bmp": {
+    "purpose": "Harbor campaign artwork.",
+    "inputs": [
+      "images/pier.png"
+    ],
+    "reader": "Pillow with AVIF",
+    "sha256": "627090a4ae30015541d524db9c71abfb9e03e4743025612ddd8b8301387de7a8"
+  },
+  "images/pier.ico": {
+    "purpose": "Square shop favicon.",
+    "inputs": [
+      "images/pier.png"
+    ],
+    "reader": "Pillow with AVIF",
+    "sha256": "b90764e77d4b5fcb33eb75e04c810dbbbcb4d74c5d855a89a6f4d688e9960251"
+  },
+  "images/pier.avif": {
+    "purpose": "Harbor campaign artwork.",
+    "inputs": [
+      "images/pier.png"
+    ],
+    "reader": "Pillow with AVIF",
+    "sha256": "ac7d319f10796f8833575550a7a784ca6accb3f578e1135470d21f728a3ac342"
+  },
+  "images/mark.svg": {
+    "purpose": "Scalable shop emblem.",
+    "inputs": [],
+    "reader": "Browser",
+    "sha256": "a0a3e66212c762dcab2dbdcab089137f4d3569596175e0d83c4da76ba0719b57"
+  },
+  "audio/shop.wav": {
+    "purpose": "Two-note station ident shared with Tide.",
+    "inputs": [],
+    "reader": "Audio player",
+    "sha256": "5e2707e5f2617391e13ab02978ca1990bdc0b5af823229b9be98c8d939575155"
+  },
+  "audio/shop.mp3": {
+    "purpose": "Playback copy of the two-second ident.",
+    "inputs": [
+      "audio/shop.wav"
+    ],
+    "reader": "FFmpeg",
+    "sha256": "e61d4b4cbb37fe6585b760cb94cc3a16c6eaa9406e57d4417104ca6fed4bc823"
+  },
+  "audio/shop.flac": {
+    "purpose": "Playback copy of the two-second ident.",
+    "inputs": [
+      "audio/shop.wav"
+    ],
+    "reader": "FFmpeg",
+    "sha256": "eeb2e23e0f8ca6d5c5e65537c42c1f91bf4616440085ddb5ede52e173e394032"
+  },
+  "audio/shop.aac": {
+    "purpose": "Playback copy of the two-second ident.",
+    "inputs": [
+      "audio/shop.wav"
+    ],
+    "reader": "FFmpeg",
+    "sha256": "9f0ca961c48ebd0a578ab430465d5b6aec88177d4e56e6135befd1de8f53f80a"
+  },
+  "audio/shop.ogg": {
+    "purpose": "Playback copy of the two-second ident.",
+    "inputs": [
+      "audio/shop.wav"
+    ],
+    "reader": "FFmpeg",
+    "sha256": "4ea136045900a91a1f0dee6c36806917078e8e78877afab80c9c160bcf438a3b"
+  },
+  "audio/shop.m4a": {
+    "purpose": "Playback copy of the two-second ident.",
+    "inputs": [
+      "audio/shop.wav"
+    ],
+    "reader": "FFmpeg",
+    "sha256": "0d2b009bbec93dc6ccfb542d064a917ab94df7ceb3b4e17644e7271084dd212e"
+  },
+  "video/shop.mp4": {
+    "purpose": "Two-second cover fade.",
+    "inputs": [
+      "images/pier.png",
+      "audio/shop.wav"
+    ],
+    "reader": "FFmpeg",
+    "sha256": "bccc85fc5a1305c74c5596d2e13ea37f1a911c808652b83490d478965520e87e"
+  },
+  "video/shop.webm": {
+    "purpose": "Alternate container for the ident.",
+    "inputs": [
+      "video/shop.mp4"
+    ],
+    "reader": "FFmpeg",
+    "sha256": "40cc32f526d1d2a915256898bbc0cae3f4cde238e7b8bda0f96a93c6fc8c8724"
+  },
+  "video/shop.mov": {
+    "purpose": "Alternate container for the ident.",
+    "inputs": [
+      "video/shop.mp4"
+    ],
+    "reader": "FFmpeg",
+    "sha256": "0f6845259f437af23a5abe8fb828478a527cc0c9863b96e0fb709306f16d69c8"
+  },
+  "video/shop.mkv": {
+    "purpose": "Alternate container for the ident.",
+    "inputs": [
+      "video/shop.mp4"
+    ],
+    "reader": "FFmpeg",
+    "sha256": "6f7914ef0bff59722786aad12afcbc5f2eaadd1297c4d6040121538db697e89b"
+  },
+  "video/shop.avi": {
+    "purpose": "Alternate container for the ident.",
+    "inputs": [
+      "video/shop.mp4"
+    ],
+    "reader": "FFmpeg",
+    "sha256": "37547f967ad9bc4a7e2745006764e5d4aad28419ceae6b79e175b8f8d128ee82"
+  },
+  "video/shop.vtt": {
+    "purpose": "Browser captions.",
+    "inputs": [
+      "video/shop.mp4"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "c14976f33b1ee0a150e264f700b730bf20a1244492d8a96387309aee0dd227d6"
+  },
+  "video/shop.srt": {
+    "purpose": "Subtitle conversion.",
+    "inputs": [
+      "video/shop.vtt"
+    ],
+    "reader": "UTF-8 editor",
+    "sha256": "992140bd5da135bdb464f6c7b22b9dba35a1c25aad8b226e80c5baa83019d697"
+  },
+  "docs/prices.xlsx": {
+    "purpose": "Inventory worksheet with string IDs.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "Office or LibreOffice",
+    "sha256": "7332998b87066e6b71ac6a7b60efae0d3a1a2e8b497902014f7665607c2d15ae"
+  },
+  "docs/prices.xls": {
+    "purpose": "Legacy binary inventory workbook.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "Office or LibreOffice",
+    "sha256": "7c5cb35d8c73a6dc4cc1b84a6c9a9cb52870f33e03512f8b0eee84cdcb5e330c"
+  },
+  "docs/prices.docx": {
+    "purpose": "Retail counter price list.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "Office or LibreOffice",
+    "sha256": "05bfe631fdb43d85584c128dbb71bf7b5f1b938d1d6819ba2f1407f0a3b9967c"
+  },
+  "docs/prices.pptx": {
+    "purpose": "Single-slide counter display.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "Office or LibreOffice",
+    "sha256": "57c5295bea59796537415a2c927b3bb4e9d65c21a7f5a0860ae4438d91bc8437"
+  },
+  "docs/prices.pdf": {
+    "purpose": "Print-ready counter sign.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "PDF reader",
+    "sha256": "39f0dec33713a880acd424626f3e8badcad077e4d6bb2c1f2e24d233c160b82c"
+  },
+  "docs/prices.ods": {
+    "purpose": "OpenDocument inventory ODS.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "LibreOffice",
+    "sha256": "6a4b6016f53f0c65f51b289e1eb020750f3d982f43ca815964e4c92852ff35dd"
+  },
+  "docs/prices.odp": {
+    "purpose": "OpenDocument inventory ODP.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "LibreOffice",
+    "sha256": "8ea13613b85d1904480188621f461ec3f307f4aac0038583cc1751bfba0e04ac"
+  },
+  "docs/prices.odt": {
+    "purpose": "OpenDocument inventory ODT.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "LibreOffice",
+    "sha256": "97922c675fe4e060049d2a10b098f0cc8679b5060d6078d3d356d94d84217216"
+  },
+  "docs/prices.epub": {
+    "purpose": "EPUB 3 price booklet.",
+    "inputs": [
+      "data/products.csv"
+    ],
+    "reader": "EPUB reader",
+    "sha256": "89440807d9158b8eb0708668dba3aad85f3a08c94943592c377b21c416854de2"
+  },
+  "code/price.py": {
+    "purpose": "Display the featured price from a fixed 2000-cent example.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "Python",
+    "sha256": "15aa4c92c2b3865e61449e181f9b4cd389aae7102b0045c84a56c8f51c943210"
+  },
+  "code/price.go": {
+    "purpose": "Display the featured price from a fixed 2000-cent example.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "Go",
+    "sha256": "cc0f792cf2c1a9a0bd561ce7816c97f539ec72ac221bc86a7d162ade3262eff3"
+  },
+  "code/main.rs": {
+    "purpose": "Display the featured price from a fixed 2000-cent example.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "Rust",
+    "sha256": "e165484922a6e510d7611788200b80d82117745100932c1c3ba4256b63310978"
+  },
+  "code/Price.java": {
+    "purpose": "Display the featured price from a fixed 2000-cent example.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "JDK",
+    "sha256": "e081eeafac6b4c357f112d005ff8a1f621272870d50c623a2b1491cccf478e11"
+  },
+  "code/price.c": {
+    "purpose": "Display the featured price from a fixed 2000-cent example.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "C",
+    "sha256": "3821bd1680f641fe44d36bb008de55b61166083090cac3d0c68087713950704f"
+  },
+  "code/price.cpp": {
+    "purpose": "Display the featured price from a fixed 2000-cent example.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "C++",
+    "sha256": "63227d8f6c36caae780073396b02b001ce60859fb5da640a9c327b025f641488"
+  },
+  "code/Price.cs": {
+    "purpose": "Display the featured price from a fixed 2000-cent example.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": ".NET",
+    "sha256": "7d9abd376bc5c6e9ad1259301d79a0d48b6a3e3086e333af199d88813b9ebd71"
+  },
+  "code/price.php": {
+    "purpose": "Display the featured price from a fixed 2000-cent example.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "PHP",
+    "sha256": "3303a36c3a837c8ef682e2aba648f7c33c492b006fb1edc3a9f1bba268b4d3ae"
+  },
+  "code/price.rb": {
+    "purpose": "Display the featured price from a fixed 2000-cent example.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "Ruby",
+    "sha256": "9a7456d4caba0716e64289fc3c5c06df00a14652ff514159a6633c627b03695c"
+  },
+  "code/price.swift": {
+    "purpose": "Display the featured price from a fixed 2000-cent example.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "Swift",
+    "sha256": "7433040ad2a23719599afd0d8fc815a49c52152c935f9c0fc13036e45e749529"
+  },
+  "code/price.kt": {
+    "purpose": "Display the featured price from a fixed 2000-cent example.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "Kotlin",
+    "sha256": "af0647776e4df1eb5565b8e7060bd8356f0b88b1fce8c55415099dd567450783"
+  },
+  "code/price.sh": {
+    "purpose": "Display the featured price from a fixed 2000-cent example.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "POSIX shell",
+    "sha256": "da74bd04b5c4937dd8c17f20bb3c319e5acca70d9bb2c3050e7d46c9055d702d"
+  },
+  "code/price.ps1": {
+    "purpose": "Display the featured price from a fixed 2000-cent example.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "PowerShell",
+    "sha256": "4cab7e2478d5f919345f986f51930b5e22b9cda254e2e83ebd99011ae7c011af"
+  },
+  "code/Cargo.toml": {
+    "purpose": "Build or dependency entry for main.rs.",
+    "inputs": [
+      "code/main.rs"
+    ],
+    "reader": "Cargo",
+    "sha256": "06615ad9a0aba99e1129a6ef96459d320d7742232a316b95b5ab92448b8321ec"
+  },
+  "code/go.mod": {
+    "purpose": "Build or dependency entry for price.go.",
+    "inputs": [
+      "code/price.go"
+    ],
+    "reader": "Go",
+    "sha256": "8f422ceb1c3df420aaf044914cb903b0abfe697b082f4c34de3a27014ebf11e0"
+  },
+  "code/pyproject.toml": {
+    "purpose": "Build or dependency entry for price.py.",
+    "inputs": [
+      "code/price.py"
+    ],
+    "reader": "Python",
+    "sha256": "7b12abfda2d7c4ea616dd15b7d96549311749c37c7c04c3d11ef445209e844fc"
+  },
+  "code/requirements.txt": {
+    "purpose": "Build or dependency entry for inspect_data.py.",
+    "inputs": [
+      "code/inspect_data.py"
+    ],
+    "reader": "pip",
+    "sha256": "a90a6f8e3ad7ca04e780551c480a2240313f2c80b3da8d5eddd431a1120c5d7d"
+  },
+  "code/Makefile": {
+    "purpose": "Build or dependency entry for price.py.",
+    "inputs": [
+      "code/price.py"
+    ],
+    "reader": "GNU Make",
+    "sha256": "a1d312b8df47c423c8ee25e26e4130be9f30eccdd379c230f80e5869a822b8b6"
+  },
+  "code/inspect_data.py": {
+    "purpose": "Compare columnar and SQL snapshots.",
+    "inputs": [
+      "data/products.parquet",
+      "data/shop.duckdb"
+    ],
+    "reader": "Python + requirements.txt",
+    "sha256": "2b33143c94bfab598f489a42df334d9bb3cc4f3368da4b21a261e4fffddd8258"
+  },
+  "code/prices.ipynb": {
+    "purpose": "Interactive price example.",
+    "inputs": [
+      "code/price.py"
+    ],
+    "reader": "Jupyter",
+    "sha256": "48b41a06d75111196b8e0c86eb9f8a5c4cc5f077471133155e9747e5ff049320"
+  },
+  "ops/Dockerfile": {
+    "purpose": "Container build with library as context.",
+    "inputs": [
+      "code/price.py"
+    ],
+    "reader": "Docker",
+    "sha256": "fc3365c74128b79deff69eb0b07286e909fd27232ace27f3ef1b9250988399e6"
+  },
+  "ops/compose.yaml": {
+    "purpose": "Run the price container.",
+    "inputs": [
+      "ops/Dockerfile"
+    ],
+    "reader": "Compose",
+    "sha256": "5980541897fc24dd34db7fc26ea18a811fb9625de5cb9f2e5ed30b9d2da3f1e4"
+  },
+  "ops/check.yml": {
+    "purpose": "Inactive workflow example outside .github.",
+    "inputs": [
+      "code/price.py"
+    ],
+    "reader": "GitHub Actions",
+    "sha256": "0dcba3d71c4e4a2151062760546c6fcaffdf8697bb05e040b181b67a8ef62030"
+  },
+  "ops/price.tf": {
+    "purpose": "Local price output, no resources.",
+    "inputs": [
+      "config/shop.toml"
+    ],
+    "reader": "Terraform",
+    "sha256": "d4399b6ead34406920b583fc989cb6809bf86e7488bd20909635b31dd919331a"
+  },
+  "events/launch.ics": {
+    "purpose": "Synthetic release event.",
+    "inputs": [
+      "release/featured.txt"
+    ],
+    "reader": "Calendar",
+    "sha256": "641ba55484306ff8c0218cb7ac7ff7c4f49c4e5da8737bab695b4e787743827d"
+  },
+  "events/shop.vcf": {
+    "purpose": "Fictional store contact.",
+    "inputs": [],
+    "reader": "Contacts",
+    "sha256": "7012e078c43e38990a70e9aae04ab5401951a3070e9d3408ba5ae466d15b7a67"
+  },
+  "model/flag.obj": {
+    "purpose": "Single triangular pennant.",
+    "inputs": [],
+    "reader": "3D viewer",
+    "sha256": "7df5d99e3d5ca19185cd36f2d8f49a7cb2376dab4d297d2ce39414be2f35a6b8"
+  },
+  "model/flag.stl": {
+    "purpose": "One triangle matching the OBJ pennant.",
+    "inputs": [
+      "model/flag.obj"
+    ],
+    "reader": "3D viewer",
+    "sha256": "3008a5de7783625600251759fd853d64d74255ba520d60d3742807b2bac3fb7b"
+  },
+  "model/flag.glb": {
+    "purpose": "One triangle matching the OBJ pennant.",
+    "inputs": [
+      "model/flag.obj"
+    ],
+    "reader": "3D viewer",
+    "sha256": "7b319731bb80957ab2a4dfa25e9f5e8455f199cdfdf828270b875aaf8415e94d"
+  },
+  "model/flag.gltf": {
+    "purpose": "One triangle matching the OBJ pennant.",
+    "inputs": [
+      "model/flag.obj"
+    ],
+    "reader": "3D viewer",
+    "sha256": "5c50c5a42758b41d3526a9ba4d13e80a419a615425f4536a1e6f085a81839786"
+  },
+  "model/flag.fbx": {
+    "purpose": "One triangle matching the OBJ pennant.",
+    "inputs": [
+      "model/flag.obj"
+    ],
+    "reader": "3D viewer",
+    "sha256": "ae6840c32920233ea41d90068d123927a577e6798399661e05187e189ba9784d"
+  },
+  "images/pier.ppm": {
+    "purpose": "160 × 90 RGB thumbnail.",
+    "inputs": [
+      "images/pier.png"
+    ],
+    "reader": "Pillow",
+    "sha256": "032cc193fe1568b9c4f41acfe3e9fcda21d823d53c659d72baeff874ae009d1b"
+  },
+  "images/pier.pgm": {
+    "purpose": "160 × 90 L thumbnail.",
+    "inputs": [
+      "images/pier.png"
+    ],
+    "reader": "Pillow",
+    "sha256": "38038170987dd75180ad457fc26017b3d7edf84b37a7bd81d57677663879a7bc"
+  },
+  "images/pier.pbm": {
+    "purpose": "160 × 90 1 thumbnail.",
+    "inputs": [
+      "images/pier.png"
+    ],
+    "reader": "Pillow",
+    "sha256": "2eef1539b2d54ba4134869fd75ac7de21637c4708f1c10bb8ad9f2545b220997"
+  },
+  "images/pier.tga": {
+    "purpose": "160 × 90 RGB thumbnail.",
+    "inputs": [
+      "images/pier.png"
+    ],
+    "reader": "Pillow",
+    "sha256": "9b8f1b616187037b82d365973ed101a2b997eccc645edacdcdbdcfb24116eb10"
+  },
+  "images/pier.pcx": {
+    "purpose": "160 × 90 RGB thumbnail.",
+    "inputs": [
+      "images/pier.png"
+    ],
+    "reader": "Pillow",
+    "sha256": "143899b6d90815ef01f00dc0ff03085f3ea1d983c6cd0ca977bf78b44824aa69"
+  },
+  "audio/shop.aiff": {
+    "purpose": "Uncompressed station ident.",
+    "inputs": [
+      "audio/shop.wav"
+    ],
+    "reader": "FFmpeg",
+    "sha256": "05f0b82fefd25cdf86c8a95e4ff44a018651fad2befbd9fe551efc44a73a6f12"
+  },
+  "audio/shop.au": {
+    "purpose": "Uncompressed station ident.",
+    "inputs": [
+      "audio/shop.wav"
+    ],
+    "reader": "FFmpeg",
+    "sha256": "9aa77dc8fc61b472e039daadfb90f8548c91d865dacabf3f67ea4f812d77927d"
+  },
+  "model/flag.ply": {
+    "purpose": "Single-face pennant.",
+    "inputs": [
+      "model/flag.obj"
+    ],
+    "reader": "MeshLab",
+    "sha256": "63b20ee04952175933ef1fb50ad90c6e1cd47c3f66106e9a0a51d88941e9abd8"
+  },
+  "model/flag.off": {
+    "purpose": "Single-face pennant.",
+    "inputs": [
+      "model/flag.obj"
+    ],
+    "reader": "MeshLab",
+    "sha256": "fb24d942999fec35fed007b5f84ca44064f763225bc01c58ef70e281a1eff083"
+  }
+}
