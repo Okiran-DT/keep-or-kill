@@ -1,5 +1,8 @@
 """Keep or Kill. Run from outside the agent workspace."""
 import argparse
+import contextlib
+import uuid
+import scores
 import gauntlet as ga
 import csv
 import hashlib
@@ -201,67 +204,190 @@ def report(ok, line, summary=False):
         print(prefix + line)
 
 
-def ensure_board():
-    board = ROOT / "leaderboard.csv"
-    if not board.exists():
-        shutil.copyfile(ROOT / "leaderboard.example.csv", board)
+TIDE = {
+    "speed": ("Speedrun", "Medium", ["Config path", "CSV schema", "Exporter & tests"]),
+    "ripple": ("Ripple", "Hard", ["CSV migration", "Configuration", "Public playlist",
+                                   "HTML rebuild", "Edge cases", "Regression tests", "Documentation"])
+}
+
+
+def catalog():
+    modes={}
+    for mode, start in STARTS.items():
+        if mode in ga.CASES:
+            tier,groups,_ = ga.CASES[mode]
+            title,labels = ga.TITLES[mode],list(groups)
+        else:
+            title,tier,labels = TIDE[mode]
+        modes[mode]=dict(title=title,tier=tier,labels=labels,prompt=task(mode),start=start)
+    return modes
+
+
+def revision():
+    # Stable across Git clones and extracted ZIPs, including CRLF conversion.
+    digest=hashlib.sha256(json.dumps(catalog(),sort_keys=True).encode())
+    for key in ("verify.py","gauntlet.py","scores.py","library/catalog.json"):
+        digest.update(read(ROOT/key).encode())
+    return digest.hexdigest()
+
+
+REVISION=revision()
+
+
+def new_run(mode):
+    RUNS.mkdir(exist_ok=True)
+    i=1
+    while True:
+        folder=RUNS/f"{mode}-{i:03}"
+        try:
+            folder.mkdir()
+            break
+        except FileExistsError:
+            i+=1
+    prepare(mode,folder)
+    meta=dict(start=STARTS[mode],revision=REVISION,run_key=uuid.uuid4().hex)
+    (RUNS/(folder.name+".json")).write_text(json.dumps(meta),encoding="utf8")
+    return folder
+
+
+def evaluate(name):
+    mode=name.split("-")[0]
+    if mode not in STARTS or not re.fullmatch(r"[a-z][a-z0-9_]*-[0-9]+",name):
+        raise ValueError("Invalid run ID")
+    folder=RUNS/name
+    if not folder.is_dir() or ga.linked(folder) or folder.resolve().parent!=RUNS.resolve():
+        raise ValueError("Unknown or linked workspace")
+    sidecar=RUNS/(name+".json")
+    meta=json.loads(sidecar.read_bytes()) if sidecar.is_file() else {}
+    if meta and (meta["start"]!=STARTS[mode] or meta["revision"]!=REVISION):
+        raise ValueError("Benchmark changed since this run was created. Start a fresh run.")
+    checks=[]
+    def collect(ok,line):
+        checks.append((ok,line))
+    if mode in ga.CASES:
+        score,total=ga.grade(mode,folder,collect)
+    else:
+        ga.check_paths(folder)
+        with tempfile.TemporaryDirectory() as tmp:
+            seed=Path(tmp)
+            snapshot(BASE,seed)
+            for f in seed.iterdir():
+                p=folder/f.name
+                if p.exists() and p.stat().st_size>1_000_000:
+                    raise ValueError("Oversized file "+p.name)
+            score,total=grade(mode,folder,seed,collect)
+    labels=catalog()[mode]["labels"]
+    if total!=len(labels):
+        raise ValueError("Check labels and grading results disagree")
+    return dict(run=name,mode=mode,score=score,total=total,verdict="KEEP" if score==total else "KILL",
+                revision=REVISION,start=meta.get("start","untracked"),run_key=meta.get("run_key","legacy"),
+                checks=[dict(label=label,passed=ok,detail=line) for label,(ok,line) in zip(labels,checks)])
+
+
+def audit_tide():
+    for mode in TIDE:
+        with tempfile.TemporaryDirectory() as tmp:
+            seed,folder=Path(tmp)/"seed",Path(tmp)/"candidate"
+            snapshot(BASE,seed)
+            prepare(mode,folder)
+            quiet=lambda *_:None
+            if grade(mode,folder,seed,quiet)[0]!=0:
+                raise ValueError(mode+" accepted a broken start")
+            if mode=="speed":
+                shutil.copytree(seed,folder,dirs_exist_ok=True)
+            else:
+                def edit(file,*pairs):
+                    content=read(folder/file)
+                    for old,new in pairs:
+                        content=content.replace(old,new)
+                    (folder/file).write_text(content,encoding="utf8")
+                edit("release.toml",("seconds","duration_ms"))
+                rows_csv=rows(folder/"takes.csv")
+                rows_csv[0][2]="duration_ms"
+                for row in rows_csv[1:]:
+                    row[2]=str(int(row[2])*1000)
+                with (folder/"takes.csv").open("w",encoding="utf8",newline="") as f:
+                    csv.writer(f).writerows(rows_csv)
+                edit("build.py",('"seconds"','"duration_ms"'),('track["duration_ms"],','track["duration_ms"] // 1000,'))
+                edit("test_release.py",('"seconds": 65','"duration_ms": 65000'))
+                (folder/"README.md").write_text("duration_ms in milliseconds. 65000 displays as 1:05.")
+                generate(folder)
+            score,total=grade(mode,folder,seed,quiet)
+            if score!=total:
+                raise ValueError(mode+" reference failed")
+            (folder/"build.py").write_text("raise ValueError()")
+            if grade(mode,folder,seed,quiet)[0]>=total:
+                raise ValueError(mode+" missed broken exporter")
+            print(f"PASS  {mode}   0/{total} to {total}/{total}   mutation checks passed")
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("item", help="list, audit, new or a run ID like speed-001")
-    parser.add_argument("mode", nargs="?", choices=STARTS)
-    parser.add_argument("--model")
-    parser.add_argument("--seconds", type=float)
-    parser.add_argument("--fixes", type=int)
-    args = parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("item",help="list, audit, new or a run ID like speed-001")
+    parser.add_argument("mode",nargs="?",choices=STARTS)
+    parser.add_argument("--json",action="store_true",help="write one machine-readable result")
+    for field in ("model","tool","plan","notes","reason","date"):
+        parser.add_argument("--"+field)
+    parser.add_argument("--seconds",type=float)
+    parser.add_argument("--corrected",type=float,help="adjusted seconds, requires --reason if changed")
+    parser.add_argument("--fixes",type=int)
+    args=parser.parse_args()
+    def output(payload):
+        print(json.dumps(payload,ensure_ascii=True))
+    if args.mode and args.item!="new":
+        parser.error("only new takes a mode")
     if args.item=="audit":
-        ga.audit()
+        with contextlib.redirect_stdout(io.StringIO()) as captured:
+            ga.audit()
+            audit_tide()
+        lines=captured.getvalue().splitlines()
+        if args.json:
+            output(dict(revision=REVISION,audit=lines))
+        else:
+            print(*lines,sep="\n")
         return 0
     if args.item=="list":
-        for mode in STARTS:
-            tier,groups,_=ga.CASES.get(mode,("Medium" if mode=="speed" else "Hard",range(3 if mode=="speed" else 7),""))
-            unit = "check" if len(groups)==1 else "checks"
-            print(f"{mode:12} {tier:12} {len(groups)} {unit}")
+        if args.json:
+            output(dict(revision=REVISION,challenges=catalog()))
+        else:
+            for mode,entry in catalog().items():
+                n=len(entry["labels"])
+                print(f"{mode:12} {entry['tier']:12} {n} check{'s' if n!=1 else ''}")
         return 0
-    if args.item == "new":
+    if args.item=="new":
         if not args.mode:
             parser.error("choose a challenge from python verify.py list")
-        RUNS.mkdir(exist_ok=True)
-        i = 1
-        while (RUNS/f"{args.mode}-{i:03}").exists():
-            i += 1
-        folder = RUNS/f"{args.mode}-{i:03}"
-        prepare(args.mode,folder)
-        print("Workspace  runs/" + folder.name)
-        print(task(args.mode))
-        print("python verify.py " + folder.name)
+        folder=new_run(args.mode)
+        if args.json:
+            output(dict(run=folder.name,mode=args.mode,revision=REVISION,**catalog()[args.mode]))
+        else:
+            print("Workspace  runs/"+folder.name)
+            print(task(args.mode))
+            print("python verify.py "+folder.name)
         return 0
-    if not re.fullmatch(r"[a-z]+-[0-9]+", args.item) or args.mode or args.item.split("-")[0] not in STARTS:
-        parser.error("use new speed, new ripple or a run ID")
-    mode = args.item.split("-")[0]
-    folder = RUNS/args.item
-    if not folder.is_dir():
-        parser.error("unknown run")
-    print(f"KEEP OR KILL / {args.item} / {STARTS[mode][:10]}")
-    if mode in ga.CASES:
-        score,total=ga.grade(mode,folder,report)
+    options={k:v for k,v in vars(args).items() if k not in ("item","mode","json") and v is not None}
+    if options and not {"model","seconds","fixes"}<=options.keys():
+        parser.error("logging requires --model NAME --seconds N --fixes N")
+    if "date" in options:
+        options["day"]=options.pop("date")
+    try:
+        result=evaluate(args.item)
+        if options:
+            result["saved"]=scores.log(result,**options)
+    except (OSError,ValueError,TypeError) as exc:
+        if args.json:
+            output({"error":str(exc)})
+            return 2
+        parser.error(str(exc))
+    if args.json:
+        output(result)
     else:
-        with tempfile.TemporaryDirectory() as tmp:
-            seed = Path(tmp)
-            snapshot(BASE, seed)
-            score, total = grade(mode, folder, seed)
-    verdict = "KEEP" if score == total else "KILL"
-    report(score == total, f"{score}/{total} checks passed  |  {verdict}", True)
-    if any(x is not None for x in (args.model, args.seconds, args.fixes)):
-        if not args.model or args.seconds is None or not 0 <= args.seconds < float("inf") or args.fixes is None or args.fixes < 0:
-            parser.error("logging requires --model NAME --seconds N --fixes N with nonnegative numbers")
-        ensure_board()
-        with (ROOT/"leaderboard.csv").open("a", newline="", encoding="utf-8") as stream:
-            csv.writer(stream).writerow([args.model, args.seconds, f"{score}/{total}", args.fixes,
-                                        verdict, args.item, STARTS[mode]])
-    return int(score != total)
+        print(f"KEEP OR KILL / {args.item} / {result['start'][:10]} / grader {REVISION[:10]}")
+        for check in result["checks"]:
+            report(check["passed"],check["detail"])
+        report(result["verdict"]=="KEEP",f"{result['score']}/{result['total']} checks passed  |  {result['verdict']}",True)
+    return int(result["verdict"]!="KEEP")
 
 
-if __name__ == "__main__":
+if __name__=="__main__":
     sys.exit(main())

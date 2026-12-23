@@ -1,5 +1,7 @@
 # Keep or Kill
 
+[![Benchmark checks](https://github.com/Okiran-DT/keep-or-kill/actions/workflows/ci.yml/badge.svg)](https://github.com/Okiran-DT/keep-or-kill/actions/workflows/ci.yml)
+
 **Can a coding agent fix a project without breaking the next file downstream?**
 
 **8 timed challenges · 5 difficulty levels · 135 sample files**
@@ -40,17 +42,26 @@ Expect **0/3** on the first check. Give the agent only the generated folder and 
 
 > **Safety**  Verification executes the submitted code with your permissions. Review it first and isolate untrusted agents in a disposable environment.
 
-## Windows recording studio
+## Recording studio
 
-Extract the entire ZIP. Double-click **Launch Studio.cmd** in the extracted project folder. Python 3.11+ and Git must be on PATH. The launcher opens a local page in your default browser. If it stays closed, open the address printed in the launcher window. Leave that window open while recording and close it to stop the server.
+Extract the entire ZIP. On Windows double-click **Launch Studio.cmd**. On macOS or Linux run `python3 dashboard.py` from the project folder. Opening a folder uses Finder on macOS or xdg-open on Linux. On a headless system use the CLI. Python 3.11+ and Git must be on PATH. The launcher opens a local page in your default browser. If it stays closed, open the address printed in the launcher window. Leave that window open while recording and close it to stop the server.
 
 1. Enter a model name, choose a challenge and select **New run**. Use **Open folder** or **Copy workspace path** to give the agent only this workspace. **Copy prompt** copies the fixed task.
 2. Choose **YouTube** (16:9) or **Shorts** (9:16). **On air** hides the controls. It does not record or stream. Use your screen recorder and crop any black bars to the picture. The portrait layout reserves space below and to the right for platform overlays.
 3. With Studio focused, press **Space** to start when submitting the prompt. Press **Space** again at the first submission. **F** toggles On air and **Esc** exits. Keyboard shortcuts are local to the page.
 4. Inspect **View diff** before running code. **V** or **Verify** stops the clock if needed and runs the same Python checks as the CLI. It executes the candidate with your permissions. Use a disposable environment for untrusted code.
-5. Choose **Save to leaderboard** and enter the number of follow-up prompts. Scores share leaderboard.csv with the CLI. Close the CSV in Excel before saving. **Export PNG** downloads the clean current frame at 1920 × 1080 or 1080 × 1920.
+5. Choose **Save score** and enter the number of follow-up prompts. Save the first submission with zero follow-ups before asking for fixes. Scores share leaderboard.csv with the CLI. Close the CSV in Excel before saving. **Export PNG** downloads the clean current frame at 1920 × 1080 or 1080 × 1920.
 
 **Recent runs** reopens a folder, including CLI runs. The timer and unsaved scores reset on reload or changing runs. New runs preserve earlier files. The diff covers the expected workspace files. Binary changes show byte counts. Review any additional files separately. The original ten independent exercises remain available via lab.py.
+
+### Recording controls and results
+
+- **Reset timer** clears elapsed time and the unsaved verdict after confirmation. It preserves the files and saved results. Use **New run** to start from clean files.
+- **Sound off** is the default. Click it for locally synthesized check and verdict tones. Capture browser audio in your recorder.
+- **Save score** accepts the test date, tool, plan and notes. If you adjust the seconds, supply a reason. The CSV preserves both times. The timer and PNG always show measured time.
+- **Leaderboard** filters by challenge, attempt type and current grader. Fastest KEEP ranks passing submissions by scored seconds. An asterisk marks corrections. Select a model to inspect its details. For a first-pass comparison, choose one challenge, First only and Current grader.
+- Keep the same run, model and tool for retries. Save each subsequent result with the total number of follow-ups. A missing first score stays blank. A second zero-prompt entry for the same attempt is rejected. A preflight Verify is fine, but do not save it.
+- Existing seven-column CSV files are backed up as `leaderboard.legacy.csv` on migration. Old rows remain visible as Legacy. Save from one writer at a time. Keep score files private.
 
 ## Run the benchmark from the CLI
 
@@ -79,6 +90,23 @@ python verify.py ripple-001 --model "Model name" --seconds 42.5 --fixes 0
 
 Each logged grading appends one row to a local `leaderboard.csv` created from [the empty template](leaderboard.example.csv). Time and follow-up prompt count are self-reported. Use zero fixes for first submissions. Record any assisted retry separately. Compare scores within the same task and version. Keep the hardware, tool access, time limit, model settings and prompt constant where possible. Note deviations in the post. See [recording guide](DEMO.md).
 
+### Batch scoring and revision tracking
+
+```sh
+python verify.py list --json
+python verify.py new repair --json
+python verify.py repair-001 --json
+python verify.py repair-001 --json --model "Demo" --tool "Editor" --plan "Free" --seconds 32 --corrected 30 --reason "Timer stopped late" --fixes 0 --notes "Local run"
+```
+
+Use the actual run ID. Pass `--date YYYY-MM-DD` to override the local date. JSON grades include check labels, pass flags, diagnostics, verdict, run ID, starting fingerprint and grader revision. A KILL still writes valid JSON and exits 1. Usage errors exit 2. CLI times and follow-up counts are supplied by the operator. Both interfaces reject spreadsheet formula prefixes in free-text fields.
+
+The revision is a SHA-256 digest of the grading modules, challenge definitions, prompts, starting identifiers and fixture catalog, normalized for line endings. It works in ZIP downloads without Git history. Keep each `runs/NAME.json` sidecar alongside the workspace and outside the agent's folder. Start a new run if the grader changes. Old folders without sidecars report an untracked start. Compare only matching revisions and starts.
+
+## Harness tests
+
+Run `python -m unittest discover -v` for regression tests and `python verify.py audit` for all eight timed challenges. CI runs both on Windows, macOS and Linux. The root test_harness.py checks the benchmark itself. The tests/ directory contains the ten standalone lab.py exercises and their frozen inputs.
+
 ## File Gauntlet CLI
 
 ```sh
@@ -88,7 +116,7 @@ python verify.py new gauntlet
 python verify.py gauntlet-001
 ```
 
-Audit validates the 111 library hashes and dependency paths. It tests all six Pier Shop starts, repairs and one mutation per check group in temporary folders. Speedrun and Ripple use Git commit IDs. Pier Shop scores use a SHA-256 fingerprint of the prompt and starting files in the same leaderboard column. Compare identical challenges and fingerprints.
+Audit validates the 111 library hashes and dependency paths. It tests all six Pier Shop starts, repairs and one mutation per check group plus Speedrun and Ripple reference repairs and mutations in temporary folders. Speedrun and Ripple use Git commit IDs. Pier Shop scores use a SHA-256 fingerprint of the prompt and starting files in the same leaderboard column. Compare identical challenges and fingerprints.
 
 ## Frozen Git history
 

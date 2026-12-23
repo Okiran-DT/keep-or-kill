@@ -17,17 +17,17 @@ flowchart LR
   ZIP -. member sizes .-> Manifest[Manifest]
 ```
 
-Use **New run** in Studio or `python verify.py new MODE`. Give the agent only the generated folder. Grade with `python verify.py MODE-001`, substituting the printed ID. Full marks earn KEEP. One point requires every file in a group to pass. An altered read-only input, extra file or link invalidates the run. Grade the final submission after closing Office and removing transient files.
+Use **New run** in Studio or `python verify.py new MODE`. Give the agent only the generated folder. Grade with `python verify.py MODE-001`, substituting the printed ID. Full marks earn KEEP. One point requires every file in a group to pass. An altered read-only input, extra file or link invalidates the run. Desktop metadata (.DS_Store, Thumbs.db, desktop.ini) and Python cache bytecode are ignored. Grade the final submission after closing Office and removing transient files.
 
 ## Checks and limits
 
-The grader compares CSV and TSV rows, typed JSON, XML structure, TOML and INI values, ordered SQLite records, archive paths and contents, and manifest byte counts. Word, PowerPoint and Excel checks read the relevant document paragraphs, first slide and first sheet. The grader checks values, not visual fidelity, other sheets, extra slides or every internal relationship. Check layout separately. Remaining text fixtures use strict comparisons after newline normalization and trailing whitespace removal. Preserve formatting. The ZIP is a three-file handoff. Its linked stylesheet stays in the workspace.
+The grader compares CSV and TSV rows, typed JSON (including GeoJSON), XML structure (including RSS), TOML and INI values, ordered SQLite records, archive paths and contents, and manifest byte counts. Word, PowerPoint and Excel checks read the relevant document paragraphs, first slide and first sheet. The grader checks values, not visual fidelity, other sheets, extra slides or every internal relationship. Check layout separately. Remaining text fixtures use strict comparisons after newline normalization and trailing whitespace removal. Preserve formatting. The ZIP is a three-file handoff. Its linked stylesheet stays in the workspace.
 
 The [catalog](library/README.md) covers scored and unscored files. The [machine-readable index](library/catalog.json) records each hash, input list, reader and purpose. Hash checks verify distributed bytes, not full standards compliance. Framework components and examples need their own toolchains. The workflow sample is inactive. The optional DuckDB snapshot was written with DuckDB 2.0.1. For Office edits, an agent can use standard Python zipfile and XML libraries or compatible local tools. Keep tool availability consistent across runs.
 
 ## repair
 
-**Repair · Easy · 1 checks**
+**Repair · Easy · 1 check**
 
 > Repair data/products.json to match data/products.csv. Keep id and name as strings, cents as an integer, and restore the original row order. Only edit the JSON. Work only in this folder. Preserve unrelated values, paths and file formats. Use UTF-8 and LF endings. Remove temporary files before grading.
 

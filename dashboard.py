@@ -1,5 +1,6 @@
 """Loopback-only control room for verify.py."""
-import csv
+import scores
+import subprocess
 import difflib
 import json
 import os
@@ -17,7 +18,7 @@ import verify as v
 
 TOKEN = secrets.token_hex(24)
 LOCK = threading.Lock()
-BOARD = v.ROOT / "leaderboard.csv"
+
 RESULTS = {}
 ASSETS = {"/": ("index.html","text/html"), "/app.js": ("app.js","text/javascript"),
           "/style.css": ("style.css","text/css")}
@@ -27,7 +28,7 @@ def runs():
     if not v.RUNS.exists():
         return []
     return sorted([p.name for p in v.RUNS.iterdir() if p.is_dir() and
-                   re.fullmatch(r"[a-z]+-[0-9]+",p.name) and p.name.split("-")[0] in v.STARTS], reverse=True)
+                   re.fullmatch(r"[a-z][a-z0-9_]*-[0-9]+",p.name) and p.name.split("-")[0] in v.STARTS], reverse=True)
 
 
 def api(data):
@@ -35,34 +36,26 @@ def api(data):
     if action == "catalog":
         return json.loads((v.ga.LIB/"catalog.json").read_bytes())
     if action == "init":
-        return dict(runs=runs(), prompts={m:v.task(m) for m in v.STARTS})
-    if action == "board":
-        v.ensure_board()
-        with BOARD.open(encoding="utf-8-sig", newline="") as stream:
-            return list(csv.reader(stream))[1:][::-1]
-    if action == "new":
-        mode = data["mode"]
-        commit = v.STARTS[mode]
-        v.RUNS.mkdir(exist_ok=True)
-        i = 1
-        while True:
-            folder = v.RUNS/f"{mode}-{i:03}"
-            try:
-                folder.mkdir()
-                break
-            except FileExistsError:
-                i += 1
-        v.prepare(mode,folder)
-        return folder.name
+        return dict(runs=runs(), challenges=v.catalog(), revision=v.REVISION)
+    if action=="board":
+        return scores.history()[::-1]
+    if action=="new":
+        if data["mode"] not in v.STARTS:
+            raise ValueError("Unknown challenge")
+        return v.new_run(data["mode"]).name
     name = data["run"]
     if name not in runs():
         raise ValueError("Choose a run first.")
     folder = v.RUNS/name
     mode = name.split("-")[0]
-    if folder.resolve().parent != v.RUNS.resolve() or folder.is_symlink():
+    if folder.resolve().parent != v.RUNS.resolve() or v.ga.linked(folder):
         raise ValueError("Invalid workspace")
     if action == "open":
-        os.startfile(str(folder))
+        if sys.platform=="win32":
+            os.startfile(str(folder))
+        else:
+            command="open" if sys.platform=="darwin" else "xdg-open"
+            subprocess.run([command,str(folder)],check=True,timeout=10)
         return True
     if action == "path":
         return str(folder)
@@ -70,33 +63,24 @@ def api(data):
         result = RESULTS.get(name)
         if not result or data["ticket"] != result["ticket"]:
             raise ValueError("Verify this run again before saving.")
-        model = data["model"].strip()
-        if not model or len(model)>48 or model[0] in "=+-@" or not model.isprintable():
-            raise ValueError("Enter a model name beginning with a letter or number.")
-        fixes = int(data["fixes"])
-        seconds = float(data["seconds"])
-        if fixes < 0 or not 0 <= seconds < float("inf"):
-            raise ValueError("Check timer and fix count.")
-        score = sum(row[0] for row in result["checks"])
-        total = len(result["checks"])
-        v.ensure_board()
-        with BOARD.open("a", newline="", encoding="utf-8") as stream:
-            csv.writer(stream).writerow([model,round(seconds,2),f"{score}/{total}",fixes,
-                "KEEP" if score==total else "KILL",name,v.STARTS[mode]])
+        fields=("model","seconds","fixes","day","tool","plan","notes","corrected","reason")
+        row=scores.log(result,**{k:data[k] for k in fields if k in data})
         del RESULTS[name]
-        return True
-    if mode in v.ga.CASES:
-        if action=="diff":
-            return v.ga.diff(mode,folder)
-        if action=="verify":
-            checks=[]
-            v.ga.grade(mode,folder,lambda ok,line:checks.append([ok,line]))
-            RESULTS[name]=dict(ticket=secrets.token_hex(16),checks=checks)
-            return RESULTS[name]
+        return row
+    if action=="verify":
+        RESULTS.pop(name,None)
+        result=v.evaluate(name)
+        result["ticket"]=secrets.token_hex(16)
+        RESULTS[name]=result
+        return result
+    if action!="diff":
         raise ValueError("Unknown action")
+    if mode in v.ga.CASES:
+        return v.ga.diff(mode,folder)
+    v.ga.check_paths(folder)
     with tempfile.TemporaryDirectory() as tmp:
         seed = Path(tmp)
-        v.snapshot(v.BASE if action=="verify" else v.STARTS[mode],seed)
+        v.snapshot(v.STARTS[mode],seed)
         for p in seed.iterdir():
             f = folder/p.name
             if f.resolve().parent != folder.resolve() or f.is_symlink() or (f.exists() and f.stat().st_size>1000000):
@@ -109,14 +93,6 @@ def api(data):
                 changes[p.name] = "".join(difflib.unified_diff(v.read(p).splitlines(True),
                               after.splitlines(True),"Before","After",n=2))[:24000]
             return changes
-        if action == "verify":
-            checks = []
-            v.grade(mode,folder,seed,lambda ok,line:checks.append([ok,line]))
-            RESULTS[name] = dict(ticket=secrets.token_hex(16),checks=checks)
-            return RESULTS[name]
-    raise ValueError("Unknown action")
-
-
 class Handler(BaseHTTPRequestHandler):
     def send(self, body, typ="application/json", status=200):
         self.send_response(status)

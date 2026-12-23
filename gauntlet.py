@@ -4,6 +4,7 @@ import csv
 import difflib
 import hashlib
 import io
+import stat
 import json
 import sqlite3
 import tempfile
@@ -96,7 +97,9 @@ def start(mode, out):
             continue
         data = (LIB/key).read_bytes()
         if mode=="repair" and key==JSON:
-            data = data.replace(b'"01"', b'1').replace(b'2000', b'20')
+            rows = json.loads(data)
+            rows[0].update(id=1, cents=20)
+            data = (json.dumps(rows[::-1], indent=2) + "\n").encode()
         if mode=="detective":
             if key==JSON:
                 data = data.replace(b'2000',b'2200')
@@ -157,6 +160,10 @@ def office_values(key,data):
                     value=shared[int(value)]
                 elif kind=="inlineStr":
                     value="".join(t.text or "" for t in c.findall(".//{*}t"))
+                elif kind=="str":
+                    # Excel stores the cached string value in <v>.
+                    if value is None:
+                        raise ValueError("Missing cached string in "+c.get("r","cell"))
                 elif kind=="n" and value is not None:
                     value=float(value)
                 if value is not None:
@@ -170,13 +177,13 @@ def parse(key, data):
     if key in OFFICE:
         return office_values(key,data)
     text = data.decode("utf-8-sig").replace("\r\n","\n")
-    if key.endswith(".json"):
+    if key.endswith((".json", ".geojson")):
         return json.dumps(json.loads(text),sort_keys=True)
     if key in (LINES,"data/products.jsonl"):
         return [json.dumps(json.loads(line),sort_keys=True) for line in text.splitlines()]
     if key in (TSV,SOURCE):
         return list(csv.reader(io.StringIO(text),delimiter="\t" if key==TSV else ","))
-    if key==XML:
+    if key in (XML, "data/feed.rss"):
         return ET.canonicalize(text,strip_text=True)
     if key==TOML:
         return json.dumps(tomllib.loads(text),sort_keys=True)
@@ -185,6 +192,49 @@ def parse(key, data):
         doc.read_string(text)
         return {s:dict(doc[s]) for s in doc.sections()}
     return text.rstrip()
+
+
+def compare(actual, expected, field=""):
+    if actual == expected:
+        return
+    if isinstance(expected, dict) and isinstance(actual, dict):
+        for k in expected.keys() | actual.keys():
+            compare(actual.get(k, "<missing>"), expected.get(k, "<absent>"), str(k))
+    if isinstance(expected, (tuple, list)) and isinstance(actual, (tuple, list)):
+        for i, (a, b) in enumerate(zip(actual, expected), 1):
+            compare(a, b, f"{field} item {i}".strip())
+    a, b = str(actual), str(expected)
+    pos = next((i for i, pair in enumerate(zip(a, b)) if pair[0]!=pair[1]), min(len(a),len(b)))
+    lo, hi = max(0,pos-14), pos+34
+    raise ValueError(f"{field} expected {b[lo:hi]!r} | got {a[lo:hi]!r}".strip())
+
+
+def linked(path):
+    # Includes Windows junctions on Python 3.11 without following them.
+    return path.is_symlink() or bool(getattr(path.lstat(), "st_file_attributes", 0)
+                                     & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+
+
+def check_paths(folder, allowed=None):
+    root = folder.resolve(strict=True)
+    if linked(folder):
+        raise ValueError("Linked workspace "+folder.name)
+    pending=[folder]
+    while pending:
+        for p in sorted(pending.pop().iterdir()):
+            key=p.relative_to(folder).as_posix()
+            if linked(p) or not p.resolve().is_relative_to(root):
+                raise ValueError("Unexpected link "+key)
+            if p.is_dir():
+                pending.append(p)
+                continue
+            if not p.is_file():
+                raise ValueError("Unexpected entry "+key)
+            if p.name in (".DS_Store","Thumbs.db","desktop.ini") or (
+                    p.parent.name=="__pycache__" and p.suffix==".pyc"):
+                continue
+            if allowed is not None and key not in allowed:
+                raise ValueError("Unexpected file "+key)
 
 
 def verify_file(mode, key, folder):
@@ -197,27 +247,37 @@ def verify_file(mode, key, folder):
             conn.set_progress_handler(lambda:1,200000)
             got=conn.execute("SELECT id,name,cents FROM products ORDER BY rowid").fetchall()
             expected=[(r["id"],r["name"],r["cents"]) for r in json.loads(target(mode,JSON))]
-            return got==expected and conn.execute("PRAGMA quick_check").fetchone()==("ok",)
+            compare(got, expected, "products")
+            compare(conn.execute("PRAGMA quick_check").fetchone(), ("ok",), "database")
+            return True
         finally:
             conn.close()
     if key==ZIP:
         with zipfile.ZipFile(p) as z:
-            return sorted(z.namelist())==sorted(PACK) and all(
-                z.getinfo(k).file_size<100000 and z.read(k)==(folder/k).read_bytes()
-                and parse(k,z.read(k))==parse(k,target(mode,k)) for k in PACK)
+            compare(sorted(z.namelist()), sorted(PACK), "members")
+            for k in PACK:
+                if z.getinfo(k).file_size >= 100000:
+                    raise ValueError("Oversized member "+k)
+                data=z.read(k)
+                compare(data, (folder/k).read_bytes(), k+" bytes")
+                compare(parse(k,data), parse(k,target(mode,k)), k)
+            return True
     if key=="release/manifest.json":
-        return parse(key,p.read_bytes())==json.dumps({k:(folder/k).stat().st_size for k in PACK},sort_keys=True)
-    return parse(key,p.read_bytes())==parse(key,target(mode,key))
+        expected=json.dumps({k:(folder/k).stat().st_size for k in PACK},sort_keys=True)
+    else:
+        expected=parse(key,target(mode,key))
+    compare(parse(key,p.read_bytes()),expected)
+    return True
 
 
 def grade(mode,folder,emit):
     groups=CASES[mode][1]
     allowed=set(files(mode))
     issues=[]
-    for p in folder.rglob("*"):
-        if p.is_symlink() or p.resolve()!=p.absolute() or (p.is_file() and p.relative_to(folder).as_posix() not in allowed):
-            issues.append("unexpected file or link")
-            break
+    try:
+        check_paths(folder, allowed)
+    except (OSError,ValueError) as exc:
+        issues.append(str(exc))
     if not issues:
         for key in allowed-set(sum(groups.values(),[])):
             if not (folder/key).is_file() or (folder/key).read_bytes()!=(LIB/key).read_bytes():
@@ -230,22 +290,24 @@ def grade(mode,folder,emit):
                 try:
                     if not verify_file(mode,key,folder):
                         errors.append(key)
-                except Exception:
-                    errors.append(key+" missing or invalid")
+                except Exception as exc:
+                    reason = "missing "+Path(exc.filename).name if isinstance(exc,FileNotFoundError) else str(exc)
+                    errors.append(key+" — "+" ".join(reason.split())[:180])
         emit(not errors,label+("  "+", ".join(errors) if errors else ""))
         passed+=int(not errors)
     return passed,len(groups)
 
 
 def diff(mode,folder):
+    check_paths(folder)
     changes={}
     with tempfile.TemporaryDirectory() as tmp:
         base=Path(tmp)
         start(mode,base)
         for k in files(mode):
             p=folder/k
-            if p.resolve()!=p.absolute() or (p.exists() and p.stat().st_size>2_000_000):
-                raise ValueError("Unexpected workspace file")
+            if p.exists() and p.stat().st_size>2_000_000:
+                raise ValueError("Oversized file "+k)
             a=(base/k).read_bytes() if (base/k).exists() else b""
             b=p.read_bytes() if p.is_file() else b""
             if k in (DB,ZIP) or k in OFFICE:

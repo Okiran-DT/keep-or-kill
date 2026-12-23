@@ -1,1 +1,1 @@
-Model,Time (s),Checks Passed,Fix Prompts,Verdict,Run,Start Commit
+Model,Time (s),Checks Passed,Fix Prompts,Verdict,Run,Start Commit,Date,Tool,Plan,Notes,Measured (s),Correction reason,Revision,Attempt,First score,Challenge,Run key
