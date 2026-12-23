@@ -12,6 +12,8 @@ Run the same task against different agents, time the first submission and reveal
 
 [YouTube frame](docs/YouTube.png) · [Shorts frame](docs/Shorts.png) · [Head-to-Head](docs/Head-to-Head.png) · [X card](docs/X.png) · [Vertical matchup](docs/Matchup.png) · [Recording guide](DEMO.md) · [Pier Shop library](library/README.md) · [Tide samples](samples/README.md)
 
+[Six-model scoreboard](docs/Ranked.png) · [Ranked X card](docs/Ranked-X.png) · [Ranked Shorts](docs/Ranked-Shorts.png)
+
 The screenshots use example results. They do not rate a particular model.
 
 | Challenge | Task | Checks |
@@ -71,10 +73,11 @@ Extract the entire ZIP. On Windows double-click **Launch Studio.cmd**. On macOS 
 
 ### Recording controls and results
 
-- **Head-to-Head** toggles Studio into side-by-side comparison mode using saved `leaderboard.csv` runs. First passes and the current grader are selected by default. Only distinct runs with matching challenge, starting files, grader revision and check count can compete. Pick two contenders, choose **YouTube** (`1920 × 1080`), **X Card** (`1600 × 900`), or **Shorts** (`1080 × 1920`), then click **Export PNG** or **Copy X draft**.
+- Open **Compare** to choose **Head-to-Head (2)** or **Ranked Scoreboard (3–6)** using saved `leaderboard.csv` runs. First passes and the current grader are selected by default. Only distinct runs with matching challenge, starting files, grader revision and check count can compete. Pick contenders, choose **YouTube** (`1920 × 1080`), **X Card** (`1600 × 900`), or **Shorts** (`1080 × 1920`), then click **Export PNG** or **Copy X draft**.
+- **Ranked Scoreboard** preselects up to six distinct models in newest-saved order. Uncheck one to replace it. If several compatible groups exist, select the grader and starting files first. Changing filters or refreshing resets the lineup. KEEP runs rank by fastest time. KILL runs follow in descending order of checks passed, then fastest time. Exact ties share a place. If every model fails, the board reports NO KEEP. The X draft uses + for follow-up prompts and leaves the result on its own final line.
 - **Reset timer** clears elapsed time and the unsaved verdict after confirmation. It preserves the files and saved results. Use **New run** to start from clean files.
 - **Sound off** is the default. Click it for locally synthesized check and verdict tones. Capture browser audio in your recorder.
-- **Save score** accepts the test date, tool, plan and notes. If you adjust the seconds, supply a reason. The CSV preserves both times. The timer and single-run PNG show measured time. Head-to-Head uses scored time and marks corrections with an asterisk.
+- **Save score** accepts the test date, tool, plan and notes. If you adjust the seconds, supply a reason. The CSV preserves both times. The timer and single-run PNG show measured time. Both comparison formats use scored time and mark corrections with an asterisk.
 - **Leaderboard** filters by challenge, attempt type and current grader. Fastest KEEP ranks passing submissions by scored seconds. An asterisk marks corrections. Select a model to inspect its details. For a first-pass comparison, choose one challenge, First only and Current grader.
 - Keep the same run, model and tool for retries. Save each subsequent result with the total number of follow-ups. A missing first score stays blank. A second zero-prompt entry for the same attempt is rejected. A preflight Verify is fine, but do not save it.
 - Existing seven-column CSV files are backed up as `leaderboard.legacy.csv` on migration. Old rows remain visible as Legacy. Save from one writer at a time. Keep score files private.
@@ -121,7 +124,7 @@ The revision is a SHA-256 digest of the grading modules, challenge definitions, 
 
 ## Harness tests
 
-Run `python -m unittest discover -v` and `node test_scorecard.js` for regression tests and `python verify.py audit` for all 26 timed challenges with their dependencies installed. CI runs both on Windows, macOS and Linux. The root test_harness.py checks the benchmark itself. The tests/ directory contains the ten standalone lab.py exercises and their frozen inputs.
+Run `python -m unittest discover -v` and `node test_scorecard.js` for regression tests and `python verify.py audit` for all 26 timed challenges with their dependencies installed. CI runs Python 3.11 on Linux and Windows, and Python 3.13 on Linux, Windows and macOS. The root test_harness.py checks the benchmark itself. The tests/ directory contains the ten standalone lab.py exercises and their frozen inputs.
 
 ## File Gauntlet CLI
 

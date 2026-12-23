@@ -68,3 +68,13 @@ dialog{border-radius:8px}
  .portrait #monitor{height:70dvh}
 }
 .air main,.air #monitor,.air.portrait #monitor{width:100vw;height:100dvh;max-height:none;box-shadow:none;aspect-ratio:auto}
+
+#cmp-layout button{font-size:13px;padding:8px 5px;align-self:stretch}
+#cmp-layout button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#3a2b27}
+#pair-panel:not([hidden]),#rank-panel:not([hidden]){display:grid;gap:8px;min-width:0}
+#rank-list{max-height:clamp(165px,32dvh,360px);overflow:auto;scrollbar-color:var(--edge) var(--slate)}
+#rank-list label{display:flex;align-items:center;gap:9px;padding:6px 4px;cursor:pointer;letter-spacing:0;text-transform:none;font-size:14px;overflow-wrap:anywhere;color:#f4f1ea;border-bottom:1px solid var(--edge)}
+#rank-list input{flex:none;accent-color:var(--accent);margin:0;width:16px;height:16px}
+#rank-list small{display:block;font-size:11px;font-weight:500}
+#rank-list label:has(:disabled){opacity:.55}
+#rank-count{color:var(--accent)}

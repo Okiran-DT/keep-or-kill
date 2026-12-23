@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Keep or Kill · Studio</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
-<body><header><strong>KEEP OR KILL<span>STUDIO</span></strong><nav><button id="compare" aria-pressed="false">Head-to-Head</button><button id="sound" aria-pressed="false">Sound off</button><button id="library">Library</button><button id="board">Leaderboard</button><button id="png">Export PNG</button><button id="full">⛶ &nbsp; On air</button></nav></header>
+<body><header><strong>KEEP OR KILL<span>STUDIO</span></strong><nav><button id="compare" aria-pressed="false">Compare</button><button id="sound" aria-pressed="false">Sound off</button><button id="library">Library</button><button id="board">Leaderboard</button><button id="png">Export PNG</button><button id="full">⛶ &nbsp; On air</button></nav></header>
 <main><div id="monitor"></div>
 <aside>
 <div id="single-panel">
@@ -18,11 +18,17 @@
 <small id="hint">Create a run, then give the agent only its new folder. Review edits before verifying.</small>
 </div>
 <div id="compare-panel" hidden>
-<div class="section"><b>Head-to-Head</b><button id="cmp-refresh">Refresh</button></div>
+<div class="section"><b>Compare</b><button id="cmp-refresh">Refresh</button></div>
+<div class="pair" id="cmp-layout"><button id="cmp-two" aria-pressed="true">Head-to-Head (2)</button><button id="cmp-ranked" aria-pressed="false">Ranked Scoreboard (3–6)</button></div>
 <label>Challenge<select id="cmp-mode"></select></label>
 <div class="toggles"><label class="chk"><input id="cmp-first" type="checkbox" checked>First pass only</label><label class="chk"><input id="cmp-rev" type="checkbox" checked>Current grader</label></div>
-<label>Contender A<select id="cmp-a"></select></label>
-<label>Contender B<select id="cmp-b"></select></label>
+<div id="pair-panel"><label>Contender A<select id="cmp-a"></select></label>
+<label>Contender B<select id="cmp-b"></select></label></div>
+<div id="rank-panel" hidden>
+<label id="rank-group-label">Grader / starting files<select id="rank-group"></select></label>
+<small id="rank-count" aria-live="polite"></small>
+<div id="rank-list" role="group" aria-label="Select 3 to 6 models"></div>
+</div>
 <div class="trio" id="cmp-format"><button id="cmp-yt" class="selected">YouTube</button><button id="cmp-x">X Card</button><button id="cmp-short">Shorts</button></div>
 <div class="pair"><button id="cmp-swap">Swap A ↔ B</button><button id="cmp-copy">Copy X draft</button></div>
 <small id="cmp-hint">Choose two separate runs with the same challenge, starting files and grader.</small>

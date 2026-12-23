@@ -446,15 +446,15 @@ def parse_mesh(key, text):
         node, = doc["nodes"]
         mesh, = doc["meshes"]
         primitive, = mesh["primitives"]
-        acc, = doc["accessors"]
+        accessor, = doc["accessors"]
         view, = doc["bufferViews"]
         buf, = doc["buffers"]
         compare((doc["asset"]["version"],doc.get("scene",0),scene["nodes"],node["mesh"]),
                 ("2.0",0,[0],0),"scene")
         compare((primitive.get("mode",4),primitive["attributes"],"indices" in primitive),
                 (4,{"POSITION":0},False),"triangle")
-        compare((acc["bufferView"],acc["componentType"],acc["count"],acc["type"],
-                 acc.get("byteOffset",0),acc.get("normalized",False),"sparse" in acc),
+        compare((accessor["bufferView"],accessor["componentType"],accessor["count"],accessor["type"],
+                 accessor.get("byteOffset",0),accessor.get("normalized",False),"sparse" in accessor),
                 (0,5126,3,"VEC3",0,False,False),"POSITION accessor")
         compare((view["buffer"],view["byteLength"],view.get("byteOffset",0),
                  view.get("byteStride",12),view.get("target",34962),buf["byteLength"]),
@@ -467,10 +467,11 @@ def parse_mesh(key, text):
             raise ValueError(f"Expected 36-byte vertex buffer, got {len(raw)}")
         nums = [round(x, 4) for x in struct.unpack("<9f", raw)]
         verts = [tuple(nums[i:i+3]) for i in range(0, 9, 3)]
-        return dict(verts=verts,minimum=acc["min"],maximum=acc["max"],
-                    translation=node.get("translation",[0,0,0]),scale=node.get("scale",[1,1,1]),
-                    rotation=node.get("rotation",[0,0,0,1]),
-                    matrix=node.get("matrix",[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]))
+        for field,identity in (("translation",[0,0,0]),("scale",[1,1,1]),("rotation",[0,0,0,1]),
+                               ("matrix",[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1])):
+            compare(node.get(field,identity),identity,field)
+        return dict(verts=verts,min=[round(x,4) for x in accessor["min"]],
+                    max=[round(x,4) for x in accessor["max"]],count=accessor["count"])
     raise ValueError("Unknown mesh " + key)
 
 

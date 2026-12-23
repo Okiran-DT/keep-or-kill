@@ -250,7 +250,10 @@ class Harness(unittest.TestCase):
         doc=json.loads(ga.target("meshes",key))
         doc["asset"]["generator"]="Example exporter"
         doc["bufferViews"][0].update(target=34962,byteOffset=0,byteStride=12)
-        doc["accessors"][0]["name"]="Position"
+        doc["accessors"][0].update(name="Position",min=[0.000001,0,0],max=[2.000001,2,0])
+        parsed=ga.parse_mesh(key,json.dumps(doc))
+        self.assertEqual(set(parsed),{"verts","min","max","count"})
+        self.assertEqual((parsed["min"],parsed["max"],parsed["count"]),([0,0,0],[2,2,0],3))
         doc["meshes"][0]["primitives"][0]["mode"]=4
         path.write_text(json.dumps(doc))
         self.assertTrue(ga.verify_file("meshes",key,self.root))

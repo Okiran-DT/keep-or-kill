@@ -23,6 +23,41 @@ assert.equal(summary(a,{...b,Model:"A"}).headline,"CONTENDER B WINS");
 assert.equal(summary(a,{...b,"Time (s)":"12.3"}).headline,"TIE · BOTH KEEP");
 assert.equal(summary({...fail,Model:"A","Checks Passed":"1/3"},fail).headline,"BOTH KILL");
 
+const {rankRuns,rankGroups,defaultLineup,rankSummary,rankedDraft}=context;
+const contender=(Model,score,time)=>({...a,Model,Run:"speed-"+Model,"Run key":Model,
+ "Time (s)":String(time),"Checks Passed":score+"/3",Verdict:score===3?"KEEP":"KILL",
+ "Fix Prompts":"0",Attempt:"First"});
+const pool=[contender("C",2,14),contender("A",3,23),contender("B",3,18),
+ contender("F",1,5),contender("E",2,12),contender("D",2,14)];
+const rankedRows=rankRuns(pool);
+assert.deepEqual(Array.from(rankedRows,x=>[x.row.Model,x.place]),
+ [["B",1],["A",2],["E",3],["C",4],["D",4],["F",6]]);
+assert.equal(rankSummary(rankedRows),"B WINS");
+assert.equal(rankSummary(rankRuns([pool[1],pool[2],contender("G",3,18)])),"2-WAY TIE FOR FIRST");
+assert.equal(rankSummary(rankRuns(pool.filter(r=>r.Verdict==="KILL"))),"NO KEEP");
+assert.ok(rankedDraft(rankedRows,"Speedrun").endsWith("\n\nB WINS"));
+for(const n of [3,4,5,6])assert.equal(rankRuns(pool.slice(0,n)).length,n);
+assert.equal(rankRuns(pool.slice(0,2)).length,0);
+const seven=[...pool,contender("G",1,10)];
+assert.equal(rankRuns(seven).length,0);
+assert.equal(defaultLineup(seven).length,6);
+for(const change of [{"Run key":"A"},{Model:" a "},{Revision:"old"},{"Start Commit":"other"},
+ {Challenge:"repair"},{"Checks Passed":"2/4"},{"Time (s)":"NaN"}]){
+ const mixed=[pool[1],pool[2],{...pool[0],...change}];
+ assert.equal(rankRuns(mixed).length,0);
+ assert.equal(defaultLineup(mixed).length,2);
+}
+assert.equal(rankGroups([...pool,{...a,Revision:"old"}]).length,2);
+context.samples=[...pool,{...pool[0],Attempt:"Assisted"},{...pool[0],Revision:"old"}];
+const filters={"cmp-mode":{value:"speed"},"cmp-first":{checked:true},"cmp-rev":{checked:true}};
+context.document.getElementById=id=>filters[id];
+vm.runInNewContext('info={revision:"current"};boardRows=samples',context);
+assert.equal(context.cmpPool().length,6);
+filters["cmp-first"].checked=false;
+assert.equal(context.cmpPool().length,7);
+filters["cmp-rev"].checked=false;
+assert.equal(context.cmpPool().length,8);
+
 // Inspect both artboards without a browser. The full background stays outside
 // the scaled group reserved for text and scores.
 const monitor={querySelectorAll:()=>[]};
@@ -40,11 +75,16 @@ function render(code){
 }
 const single=render('tall=true;draw()');
 const matchup=render('cmpFmt="short";drawCompare()');
-for(const svg of [single,matchup]){
+const portrait=render('ranked=true;selectedRuns=samples.slice(0,6);drawCompare()');
+assert.ok(portrait.includes("B WINS"));
+assert.ok(portrait.includes("RANKED SCOREBOARD"));
+vm.runInNewContext("ranked=false",context);
+for(const svg of [single,matchup,portrait]){
  const match=svg.match(/id="shorts-content" transform="translate\(([0-9.]+) ([0-9.]+)\) scale\(([0-9.]+)\)"/);
  assert.ok(match);
  const [,x,y,scale]=match.map(Number);
- assert.ok(2*(y+846*scale)<1480 && 2*(x+504*scale)<870);
+ assert.ok(Math.abs(x+270*scale-270)<0.01);
+ assert.ok(2*(y+846*scale)<1480 && 2*(x+504*scale)<=936);
  assert.ok(svg.includes("KILL"));
 }
 const youtube=render('cmpFmt="yt";drawCompare()');

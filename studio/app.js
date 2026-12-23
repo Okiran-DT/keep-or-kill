@@ -41,7 +41,7 @@ function frame(vertical,title,badge){
   s+='</g>';
  }
  // Leave the Shorts action rail and bottom overlays clear. Only the backdrop bleeds.
- if(vertical)s+='<g id="shorts-content" transform="translate(8 32) scale(.82)">';
+ if(vertical)s+='<g id="shorts-content" transform="translate(48.6 32) scale(.82)">';
  s+=display(p,y,"KEEP",32,white,"start",0,-9)+display(p+69,y-4,"OR",18,brightCopper,"start",0,-9)+display(p+97,y,"KILL",32,white,"start",0,-9);
  s+=tag(w-p,y-4,badge,vertical?14:17,brightCopper,"end",vertical?260:310);
  if(!vertical)s+=tag(w/2,y-5,title.toUpperCase(),19,white,"middle",540);
@@ -145,7 +145,143 @@ function cmpVerdictSummary(a,b){
  }
  return {headline:"BOTH KILL",sub:"TIED AT "+a["Checks Passed"]+" CHECKS",color:red};
 }
+// A row represents one saved attempt. Keep the selection separate from its rank.
+let ranked=false,selectedRuns=[];
+const modelKey=r=>r.Model.trim().toLowerCase();
+const cohortKey=r=>JSON.stringify([r.Challenge,r["Start Commit"],r.Revision,parseScore(r).total]);
+function canAdd(rows,r){
+ return rows.length<6&&validScore(r)&&rows.every(other=>compatible(r,other)&&modelKey(other)!==modelKey(r));
+}
+function defaultLineup(pool){
+ const rows=[];
+ for(const r of pool){
+  if(canAdd(rows,r))rows.push(r);
+  if(rows.length===6)break;
+ }
+ return rows;
+}
+function rankOrder(a,b){
+ const x=parseScore(a),y=parseScore(b);
+ return Number(y.keep)-Number(x.keep)||y.passed-x.passed||x.sec-y.sec;
+}
+function rankRuns(rows){
+ if(rows.length<3||rows.length>6||!rows.every((r,i)=>canAdd(rows.slice(0,i),r)))return [];
+ const sorted=[...rows].sort((a,b)=>rankOrder(a,b)||modelKey(a).localeCompare(modelKey(b),"en"));
+ let place=1;
+ return sorted.map((row,i)=>{
+  if(i&&rankOrder(sorted[i-1],row))place=i+1;
+  return {row,place};
+ });
+}
+function rankSummary(results){
+ const first=results[0].row;
+ if(first.Verdict!=="KEEP")return "NO KEEP";
+ const tied=results.filter(r=>r.place===1);
+ return tied.length>1?tied.length+"-WAY TIE FOR FIRST":first.Model.toUpperCase()+" WINS";
+}
+function rankedDraft(results,title){
+ const lines=results.map(({row:r,place})=>{
+  const st=parseScore(r),star=st.sec!==st.measured?"*":"";
+  return place+". "+r.Model+" "+r["Checks Passed"]+" "+r["Time (s)"]+"s"+star+" +"+r["Fix Prompts"]+" "+r.Verdict;
+ });
+ const corrected=results.some(({row})=>parseScore(row).sec!==parseScore(row).measured);
+ return ["Keep or Kill · "+title,"+ follow-ups"+(corrected?" · * corrected time":""),...lines,"",rankSummary(results)].join("\n");
+}
+function rankGroups(pool){
+ const groups=new Map();
+ for(const row of pool){
+  if(!validScore(row))continue;
+  const key=cohortKey(row);
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(row);
+ }
+ return [...groups.values()].sort((a,b)=>defaultLineup(b).length-defaultLineup(a).length);
+}
+function setupRanked(reset=false){
+ const groups=rankGroups(cmpPool()),menu=$("rank-group"),prev=menu.value;
+ menu.replaceChildren();
+ groups.forEach(rows=>{
+  const r=rows[0];
+  menu.add(new Option(r.Revision.slice(0,8)+" / "+r["Start Commit"].slice(0,8)+" · "+rows.length+" runs",cohortKey(r)));
+ });
+ $("rank-group-label").hidden=groups.length<2;
+ if(groups.some(rows=>cohortKey(rows[0])===prev))menu.value=prev;
+ const pool=groups.find(rows=>cohortKey(rows[0])===menu.value)||[];
+ if(reset||menu.value!==prev)selectedRuns=defaultLineup(pool);
+ const list=$("rank-list");
+ list.replaceChildren();
+ function update(){
+  for(const [i,input] of [...list.querySelectorAll("input")].entries()){
+   input.checked=selectedRuns.includes(pool[i]);
+   input.disabled=!input.checked&&!canAdd(selectedRuns,pool[i]);
+  }
+  $("rank-count").textContent=selectedRuns.length+" / 6 selected";
+  $("cmp-copy").disabled=$("png").disabled=!rankRuns(selectedRuns).length;
+  draw();
+ }
+ pool.forEach(r=>{
+  const label=document.createElement("label"),input=document.createElement("input"),desc=document.createElement("span");
+  input.type="checkbox";
+  desc.textContent=r.Model+" · "+r["Checks Passed"]+" · "+r["Time (s)"]+"s";
+  const note=document.createElement("small");
+  note.textContent=[r.Run,r.Tool,r["Fix Prompts"]+" follow-ups",r.Verdict].filter(Boolean).join(" · ");
+  desc.append(note);label.append(input,desc);list.append(label);
+  input.onchange=()=>{
+   if(!input.checked)selectedRuns=selectedRuns.filter(row=>row!==r);
+   else if(canAdd(selectedRuns,r))selectedRuns.push(r);
+   update();
+  };
+ });
+ update();
+}
+function drawRanked(){
+ const v=cmpFmt==="short",feed=cmpFmt==="x",w=v?540:1280,p=v?36:54;
+ const ch=info.challenges[$("cmp-mode").value],results=rankRuns(selectedRuns);
+ let s=frame(v,ch.title+"  /  "+ch.tier,"RANKED SCOREBOARD");
+ if(!results.length){
+  s+=display(w/2,371,"SELECT 3–6 MODELS",v?48:78,white,"middle",w-105,-7);
+  s+=tag(w/2,427,"SAME CHALLENGE, START AND GRADER",v?15:20,brightCopper,"middle",w-110);
+  return paint(s,v);
+ }
+ const count=results.length,top=v?153:feed?233:143,end=v?689:feed?661:567;
+ const step=(end-top)/count;
+ const heading=feed?165:v?758:644;
+ const keep=results.filter(entry=>entry.row.Verdict==="KEEP").length;
+ const corrected=results.some(({row})=>parseScore(row).sec!==parseScore(row).measured);
+ s+=display(w/2-4,heading,rankSummary(results),v?52:feed?75:64,keep?"#4ade80":"#ff635f","middle",w-108,-8);
+ s+=tag(w/2,v?799:694,keep+" / "+count+" KEEP   ·   GRADER "+results[0].row.Revision.slice(0,8)+(corrected?"   ·   * CORRECTED TIME":""),v?14:16,grey,"middle",w-94);
+ if(!v){
+  for(const [x,title] of [[102,"RANK"],[177,"MODEL"],[625,"CHECKS"],[801,"TIME"],[965,"FIXES"],[1120,"VERDICT"]])
+   s+=tag(x,top-18,title,16,brightCopper,x===177?"start":"middle");
+ }
+ results.forEach(({row:r,place},i)=>{
+  const st=parseScore(r),color=st.keep?green:red,first=place===1&&st.keep;
+  const y=top+step*i,h=step-8,mid=y+h/2;
+  const stamp=st.sec.toFixed(2)+"s"+(st.sec===st.measured?"":"*");
+  const size=Math.min(v?36:feed?48:44,h*.58);
+  const fixes=r["Fix Prompts"];
+  s+=rect(p,y,w-2*p,h,first?"#263959":i%2?slate:"#1c2d4b");
+  s+=stripe(p,y,v?64:93,h,first?brightCopper:"#304668",12);
+  s+=display(v?68:100,mid+size*.42,place,size,first?navy:white);
+  if(v){
+   s+=display(112,mid-1,r.Model.toUpperCase(),size,white,"start",258);
+   s+=tag(112,mid+23,r["Checks Passed"]+"  /  "+stamp+"  /  +"+fixes,16,"#bfcee3","start",257);
+   s+=stripe(379,mid-23,113,46,color,9)+display(433,mid+13,r.Verdict,31,white,"middle",95,-6);
+  }else{
+   const baseline=mid+size*.43;
+   s+=display(177,baseline,r.Model.toUpperCase(),size,white,"start",365);
+   s+=display(625,baseline,r["Checks Passed"],size,white,"middle",124);
+   s+=display(801,baseline,stamp,size,white,"middle",162);
+   s+=display(965,baseline,fixes,size,white,"middle",80);
+   s+=stripe(1025,y+5,190,h-10,color,12)+display(1118,baseline,r.Verdict,size,white,"middle",158,-7);
+  }
+ });
+ if(v)s+=tag(w/2,142,"CHECKS  /  TIME  /  + FOLLOW-UPS",12,brightCopper);
+ paint(s,v);
+}
+
 function drawCompare(){
+ if(ranked)return drawRanked();
  const v=cmpFmt==="short",isX=cmpFmt==="x",w=v?540:1280,[a,b]=cmpPair(),ch=info.challenges[$("cmp-mode").value];
  let s=frame(v,ch.title+"  /  "+ch.tier,"HEAD-TO-HEAD");
  if(!a||!b){
@@ -205,9 +341,19 @@ function syncCompareSelectors(){
   const best=Object.keys(info.challenges).sort((x,y)=>(counts[y]||0)-(counts[x]||0))[0];
   cm.value=(counts[best]>=2?best:mode)||best;
  }
- syncCompareContenders();
+ syncCompareContenders({reset:true});
 }
-function syncCompareContenders({swap=false}={}){
+function syncCompareContenders({swap=false,reset=false}={}){
+ $("cmp-yt").classList.toggle("selected",cmpFmt==="yt");
+ $("cmp-x").classList.toggle("selected",cmpFmt==="x");
+ $("cmp-short").classList.toggle("selected",cmpFmt==="short");
+ document.body.classList.toggle("portrait",comparing?cmpFmt==="short":tall);
+ $("pair-panel").hidden=$("cmp-swap").hidden=ranked;
+ $("rank-panel").hidden=!ranked;
+ $("cmp-two").setAttribute("aria-pressed",String(!ranked));
+ $("cmp-ranked").setAttribute("aria-pressed",String(ranked));
+ $("cmp-hint").textContent=ranked?"Pick 3–6 distinct models. Uncheck a run to replace it. Matching starts and graders are grouped.":"Choose two separate runs with the same challenge, starting files and grader.";
+ if(ranked)return setupRanked(reset);
  const pool=cmpPool(),sa=$("cmp-a"),sb=$("cmp-b");
  const previous=el=>el.selectedOptions[0]?.dataset.key;
  const pa=previous(swap?sb:sa),pb=previous(swap?sa:sb);
@@ -228,10 +374,6 @@ function syncCompareContenders({swap=false}={}){
  }
  fill(sb,pb,b=>compatible(pool[sa.value],b));
  $("png").disabled=$("cmp-copy").disabled=$("cmp-swap").disabled=!cmpPair()[1];
- $("cmp-yt").classList.toggle("selected",cmpFmt==="yt");
- $("cmp-x").classList.toggle("selected",cmpFmt==="x");
- $("cmp-short").classList.toggle("selected",cmpFmt==="short");
- document.body.classList.toggle("portrait",comparing?cmpFmt==="short":tall);
  draw();
 }
 function sync(){
@@ -430,13 +572,15 @@ $("png").onclick=()=>{
   ?(cmpFmt==="short"?[1080,1920,"short"]:cmpFmt==="x"?[1600,900,"x"]:[1920,1080,"youtube"])
   :(tall?[1080,1920,"short"]:[1920,1080,"wide"]);
  source.setAttribute("width",w);source.setAttribute("height",h);
+ const [ra,rb]=comparing&&!ranked?cmpPair():[null,null];
+ const slug=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"model";
+ const filename=comparing&&ranked?`${$("cmp-mode").value}-ranked-${selectedRuns.length}-${tag}.png`:
+  ra&&rb?`${$("cmp-mode").value}-${slug(ra.Model)}-vs-${slug(rb.Model)}-${tag}.png`:(run||"keep-or-kill")+"-"+tag+".png";
  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(source)],{type:"image/svg+xml"})),im=new Image();
  im.onload=()=>{
   const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0);URL.revokeObjectURL(url);
   const a=document.createElement("a");a.href=c.toDataURL();
-  const [ra,rb]=comparing?cmpPair():[null,null];
-  const slug=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"model";
-  a.download=comparing&&ra&&rb?`${$("cmp-mode").value}-${slug(ra.Model)}-vs-${slug(rb.Model)}-${tag}.png`:(run||"keep-or-kill")+"-"+tag+".png";
+  a.download=filename;
   a.click();
  };
  im.onerror=()=>msg("Could not render PNG");im.src=url;
@@ -451,9 +595,11 @@ $("compare").onclick=async()=>{
  sync();
 };
 $("cmp-refresh").onclick=async()=>{boardRows=await api("board");syncCompareSelectors();msg("Scores refreshed")};
-$("cmp-mode").onchange=syncCompareContenders;
-$("cmp-first").onchange=syncCompareContenders;
-$("cmp-rev").onchange=syncCompareContenders;
+for(const id of ["cmp-mode","cmp-first","cmp-rev","rank-group"]){
+ $(id).onchange=()=>syncCompareContenders({reset:true});
+}
+$("cmp-two").onclick=()=>{ranked=false;syncCompareContenders()};
+$("cmp-ranked").onclick=()=>{if(!ranked){ranked=true;syncCompareContenders({reset:true})}};
 $("cmp-a").onchange=syncCompareContenders;
 $("cmp-b").onchange=draw;
 $("cmp-yt").onclick=()=>{cmpFmt="yt";syncCompareContenders()};
@@ -461,6 +607,11 @@ $("cmp-x").onclick=()=>{cmpFmt="x";syncCompareContenders()};
 $("cmp-short").onclick=()=>{cmpFmt="short";syncCompareContenders()};
 $("cmp-swap").onclick=()=>{syncCompareContenders({swap:true})};
 $("cmp-copy").onclick=()=>{
+ if(ranked){
+  const results=rankRuns(selectedRuns);
+  if(results.length)return copy(rankedDraft(results,info.challenges[$("cmp-mode").value].title));
+  return;
+ }
  const [a,b]=cmpPair();if(!a||!b)return;
  const cm=$("cmp-mode").value,ch=info.challenges[cm],sum=cmpVerdictSummary(a,b);
  const fmtRow=r=>`${r.Model}${r.Tool?" ("+r.Tool+(r.Plan?", "+r.Plan:"")+")":""}: ${r["Checks Passed"]} checks · ${r["Time (s)"]}s${parseScore(r).sec!==parseScore(r).measured?" (corrected)":""} · ${r["Fix Prompts"]} follow-ups (${r.Verdict})`;
