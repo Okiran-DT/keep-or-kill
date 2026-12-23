@@ -87,39 +87,45 @@ def prompt(mode):
     return CASES[mode][2]+RULE
 
 
+def start_bytes(mode, key, catalog):
+    data = (LIB/key).read_bytes()
+    if hashlib.sha256(data).hexdigest()!=catalog[key]["sha256"]:
+        raise ValueError("Restore changed library file "+key)
+    if mode in ("convert","rebuild") and key in sum(CASES[mode][1].values(), []):
+        return None
+    if mode=="repair" and key==JSON:
+        rows = json.loads(data)
+        rows[0].update(id=1, cents=20)
+        data = (json.dumps(rows[::-1], indent=2) + "\n").encode()
+    if mode=="detective":
+        if key==JSON:
+            data = data.replace(b'2000',b'2200')
+        if key==PAGE:
+            data = data.replace(b'$20.00',b'$20.09')
+        if key==TOML:
+            data = data.replace(b'2000',b'200')
+    return data
+
+
 def start(mode, out):
     out.mkdir(exist_ok=True, parents=True)
     catalog=json.loads((LIB/"catalog.json").read_bytes())
     for key in files(mode):
-        if hashlib.sha256((LIB/key).read_bytes()).hexdigest()!=catalog[key]["sha256"]:
-            raise ValueError("Restore changed library file "+key)
-        if mode in ("convert","rebuild") and key in sum(CASES[mode][1].values(), []):
+        data = start_bytes(mode, key, catalog)
+        if data is None:
             continue
-        data = (LIB/key).read_bytes()
-        if mode=="repair" and key==JSON:
-            rows = json.loads(data)
-            rows[0].update(id=1, cents=20)
-            data = (json.dumps(rows[::-1], indent=2) + "\n").encode()
-        if mode=="detective":
-            if key==JSON:
-                data = data.replace(b'2000',b'2200')
-            if key==PAGE:
-                data = data.replace(b'$20.00',b'$20.09')
-            if key==TOML:
-                data = data.replace(b'2000',b'200')
         (out/key).parent.mkdir(exist_ok=True)
         (out/key).write_bytes(data)
 
 
 def fingerprint(mode):
     digest = hashlib.sha256(prompt(mode).encode())
-    with tempfile.TemporaryDirectory() as tmp:
-        base = Path(tmp)
-        start(mode,base)
-        for name in files(mode):
-            digest.update(name.encode()+b'\0')
-            if (base/name).exists():
-                digest.update(hashlib.sha256((base/name).read_bytes()).digest())
+    catalog = json.loads((LIB/"catalog.json").read_bytes())
+    for name in files(mode):
+        digest.update(name.encode()+b'\0')
+        data = start_bytes(mode, name, catalog)
+        if data is not None:
+            digest.update(hashlib.sha256(data).digest())
     return digest.hexdigest()
 
 
@@ -198,7 +204,7 @@ def compare(actual, expected, field=""):
     if actual == expected:
         return
     if isinstance(expected, dict) and isinstance(actual, dict):
-        for k in expected.keys() | actual.keys():
+        for k in sorted(expected.keys() | actual.keys(), key=str):
             compare(actual.get(k, "<missing>"), expected.get(k, "<absent>"), str(k))
     if isinstance(expected, (tuple, list)) and isinstance(actual, (tuple, list)):
         for i, (a, b) in enumerate(zip(actual, expected), 1):
@@ -213,6 +219,11 @@ def linked(path):
     # Includes Windows junctions on Python 3.11 without following them.
     return path.is_symlink() or bool(getattr(path.lstat(), "st_file_attributes", 0)
                                      & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+
+
+def ignored(path):
+    return path.name in (".DS_Store","Thumbs.db","desktop.ini") or (
+        path.parent.name=="__pycache__" and path.suffix==".pyc")
 
 
 def check_paths(folder, allowed=None):
@@ -230,8 +241,7 @@ def check_paths(folder, allowed=None):
                 continue
             if not p.is_file():
                 raise ValueError("Unexpected entry "+key)
-            if p.name in (".DS_Store","Thumbs.db","desktop.ini") or (
-                    p.parent.name=="__pycache__" and p.suffix==".pyc"):
+            if ignored(p):
                 continue
             if allowed is not None and key not in allowed:
                 raise ValueError("Unexpected file "+key)
@@ -301,10 +311,12 @@ def grade(mode,folder,emit):
 def diff(mode,folder):
     check_paths(folder)
     changes={}
+    expected=files(mode)
+    allowed=set(expected)
     with tempfile.TemporaryDirectory() as tmp:
         base=Path(tmp)
         start(mode,base)
-        for k in files(mode):
+        for k in expected:
             p=folder/k
             if p.exists() and p.stat().st_size>2_000_000:
                 raise ValueError("Oversized file "+k)
@@ -315,6 +327,11 @@ def diff(mode,folder):
             else:
                 changes[k]="".join(difflib.unified_diff(a.decode(errors="replace").splitlines(True),
                     b.decode(errors="replace").splitlines(True),"Before","After",n=2))[:24000]
+    for p in sorted(folder.rglob("*")):
+        if p.is_file() and not ignored(p):
+            key=p.relative_to(folder).as_posix()
+            if key not in allowed:
+                changes[key]=f"Unexpected file ({p.stat().st_size} bytes) — remove before grading"
     return changes
 
 def audit():

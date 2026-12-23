@@ -29,13 +29,14 @@ def number(value):
     return round(seconds, 2)
 
 
-def history():
+def _read_board():
     if not BOARD.exists():
-        return []
+        return [], False
     with BOARD.open(encoding="utf-8-sig", newline="") as stream:
         reader=csv.DictReader(stream)
         if reader.fieldnames not in (FIELDS[:7],FIELDS):
             raise ValueError("Unexpected leaderboard header. Preserve the CSV and check its columns.")
+        is_legacy = reader.fieldnames == FIELDS[:7]
         rows=list(reader)
     for row in rows:
         if None in row or None in row.values():
@@ -43,7 +44,11 @@ def history():
         if "Revision" not in row:
             row.update({"Revision":"legacy","Challenge":row["Run"].split("-")[0],
                         "Measured (s)":row["Time (s)"],"Attempt":"Legacy"})
-    return rows
+    return rows, is_legacy
+
+
+def history():
+    return _read_board()[0]
 
 
 def log(result, *, model, seconds, fixes, tool="", plan="", notes="", corrected=None, reason="", day=""):
@@ -56,7 +61,7 @@ def log(result, *, model, seconds, fixes, tool="", plan="", notes="", corrected=
     effective=raw if corrected is None else number(corrected)
     if raw!=effective and not reason:
         raise ValueError("Give a reason for the time correction")
-    rows=history()
+    rows, is_legacy = _read_board()
     score=f"{result['score']}/{result['total']}"
     ident=(result["run"], result["run_key"], model, tool, result["revision"])
     prior=[r for r in rows if tuple(r.get(k) for k in ("Run","Run key","Model","Tool","Revision"))==ident]
@@ -68,7 +73,7 @@ def log(result, *, model, seconds, fixes, tool="", plan="", notes="", corrected=
             first,result["mode"],result["run_key"]]
     row=dict(zip(FIELDS,values))
     # Keep old CSV data recoverable and never replace a partially written file.
-    if rows and any(r["Revision"]=="legacy" for r in rows):
+    if is_legacy:
         backup=BOARD.with_suffix(".legacy.csv")
         if not backup.exists():
             shutil.copyfile(BOARD,backup)
@@ -80,6 +85,8 @@ def log(result, *, model, seconds, fixes, tool="", plan="", notes="", corrected=
         writer.writerows(rows+[row])
     try:
         os.replace(tmp,BOARD)
+    except PermissionError as exc:
+        raise ValueError("Cannot write leaderboard.csv. Close it in Excel or another app and try again.") from exc
     finally:
         tmp.unlink(missing_ok=True)
     return row

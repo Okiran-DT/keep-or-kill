@@ -48,6 +48,8 @@ def command(path, *args):
 
 
 def snapshot(commit, path):
+    if not shutil.which("git"):
+        raise ValueError("Git is required for Speedrun and Ripple. Install Git and ensure it is on PATH.")
     if hashlib.sha256(BUNDLE.read_bytes()).hexdigest() != "355b17cc054b5f364bfcd5e2ea46302597c272097e9b8587dcf7f2f2f1e7e540":
         raise ValueError("Restore the original arena.bundle")
     with tempfile.TemporaryDirectory() as tmp:
@@ -334,8 +336,13 @@ def main():
     args=parser.parse_args()
     def output(payload):
         print(json.dumps(payload,ensure_ascii=True))
+    def fail(message):
+        if args.json:
+            output({"error":message})
+            return 2
+        parser.error(message)
     if args.mode and args.item!="new":
-        parser.error("only new takes a mode")
+        return fail("only new takes a mode")
     if args.item=="audit":
         with contextlib.redirect_stdout(io.StringIO()) as captured:
             ga.audit()
@@ -356,7 +363,7 @@ def main():
         return 0
     if args.item=="new":
         if not args.mode:
-            parser.error("choose a challenge from python verify.py list")
+            return fail("choose a challenge from python verify.py list")
         folder=new_run(args.mode)
         if args.json:
             output(dict(run=folder.name,mode=args.mode,revision=REVISION,**catalog()[args.mode]))
@@ -367,7 +374,7 @@ def main():
         return 0
     options={k:v for k,v in vars(args).items() if k not in ("item","mode","json") and v is not None}
     if options and not {"model","seconds","fixes"}<=options.keys():
-        parser.error("logging requires --model NAME --seconds N --fixes N")
+        return fail("logging requires --model NAME --seconds N --fixes N")
     if "date" in options:
         options["day"]=options.pop("date")
     try:
@@ -375,10 +382,7 @@ def main():
         if options:
             result["saved"]=scores.log(result,**options)
     except (OSError,ValueError,TypeError) as exc:
-        if args.json:
-            output({"error":str(exc)})
-            return 2
-        parser.error(str(exc))
+        return fail(str(exc))
     if args.json:
         output(result)
     else:

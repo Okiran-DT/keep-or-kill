@@ -89,7 +89,10 @@ class Harness(unittest.TestCase):
             p.touch()
         self.assertEqual(v.evaluate(folder.name)["verdict"],"KEEP")
         (folder/"accidental.py").touch()
+        self.assertIn("accidental.py",ga.diff("repair",folder))
         self.assertIn("accidental.py",v.evaluate(folder.name)["checks"][0]["detail"])
+        with self.assertRaisesRegex(ValueError,"^a expected"):
+            ga.compare({"b":2,"a":1},{"b":9,"a":9})
 
     def test_paths(self):
         folder=v.new_run("repair")
@@ -110,7 +113,10 @@ class Harness(unittest.TestCase):
         import _winapi
         folder=v.new_run("repair")
         alias=self.root/"junction"
-        _winapi.CreateJunction(str(v.RUNS),str(alias))
+        try:
+            _winapi.CreateJunction(str(v.RUNS),str(alias))
+        except OSError:
+            self.skipTest("Cannot create a junction here")
         ga.check_paths(alias/folder.name)
         self.assertFalse(any(ga.diff("repair",alias/folder.name).values()))
         _winapi.CreateJunction(str(self.root),str(folder/"redirect"))
@@ -150,7 +156,10 @@ class Harness(unittest.TestCase):
         result=v.evaluate(v.new_run("repair").name)
         scores.log(result,model="New",seconds=20,fixes=1)
         self.assertEqual(scores.BOARD.with_suffix(".legacy.csv").read_text(),raw)
-        old,new=scores.history()
+        scores.BOARD.with_suffix(".legacy.csv").unlink()
+        scores.log(result,model="New",seconds=21,fixes=2)
+        self.assertFalse(scores.BOARD.with_suffix(".legacy.csv").exists())
+        old,new,_=scores.history()
         self.assertEqual(old["Revision"],"legacy")
         self.assertEqual(new["First score"],"")
 
@@ -163,7 +172,9 @@ class Harness(unittest.TestCase):
             self.assertEqual(proc.returncode,code,proc.stderr+proc.stdout)
             return json.loads(proc.stdout)
         self.assertEqual(cli("list")["challenges"],v.catalog())
+        self.assertIn("error",cli("new",code=2))
         run=cli("new","repair")["run"]
+        self.assertIn("error",cli(run,"--model","QA",code=2))
         self.assertEqual(cli(run,code=1)["verdict"],"KILL")
         cli(run,"--model","=bad","--seconds","4","--fixes","0",code=2)
         self.assertFalse((self.root/"leaderboard.csv").exists())
@@ -182,24 +193,35 @@ class Harness(unittest.TestCase):
             dashboard.api(dict(action="open",run=name))
             call.assert_called_once()
 
+    def test_speed_diff_binary_and_extra(self):
+        folder=v.new_run("speed")
+        (folder/"takes.csv").write_bytes(b"\xff\xfe\x00broken")
+        (folder/"helper.py").write_text("x = 1\n",encoding="utf8")
+        diff=dashboard.api(dict(action="diff",run=folder.name))
+        self.assertTrue(diff["takes.csv"])
+        self.assertIn("Extra file",diff["helper.py"])
+
     def test_http(self):
         server=dashboard.ThreadingHTTPServer(("127.0.0.1",0),dashboard.Handler)
         server.address="127.0.0.1:"+str(server.server_port)
         worker=threading.Thread(target=server.serve_forever,daemon=True)
         worker.start()
         self.addCleanup(server.server_close)
+        self.addCleanup(worker.join,2)
         self.addCleanup(server.shutdown)
+        opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
         origin="http://"+server.address
         def api(action,token=dashboard.TOKEN,**kw):
             req=urllib.request.Request(origin+"/api",json.dumps(dict(action=action,**kw)).encode(),
                 {"Origin":origin,"X-Studio":token,"Content-Type":"application/json"})
-            with urllib.request.urlopen(req,timeout=15) as response:
+            with opener.open(req,timeout=15) as response:
                 return json.load(response)
         with self.assertRaises(urllib.error.HTTPError) as exc:
             api("init",token="invalid")
-        self.assertEqual(exc.exception.code,403)
+        with exc.exception:
+            self.assertEqual(exc.exception.code,403)
         for url in ("/","/style.css","/app.js"):
-            with urllib.request.urlopen(origin+url) as response:
+            with opener.open(origin+url,timeout=15) as response:
                 self.assertNotIn(b"__TOKEN__",response.read())
         self.assertEqual(api("init")["challenges"],v.catalog())
         self.assertIn(ga.JSON,api("catalog"))
@@ -212,5 +234,7 @@ class Harness(unittest.TestCase):
         payload=dict(run=name,ticket=result["ticket"],model="QA",fixes=0,seconds=2)
         api("save",**payload)
         self.assertEqual(api("board")[0]["Run"],name)
-        with self.assertRaises(urllib.error.HTTPError):
+        with self.assertRaises(urllib.error.HTTPError) as exc:
             api("save",**payload)
+        with exc.exception:
+            self.assertEqual(exc.exception.code,400)

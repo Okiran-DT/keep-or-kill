@@ -215,6 +215,7 @@ $("save").onclick=()=>{
  };
 };
 $("board").onclick=async()=>{
+ if(!info)return;
  const rows=await api("board");modal("Leaderboard");
  if(!rows.length)return add("p","No scores saved yet. Verify a run and save its score here.");
  function menu(label,options){
@@ -249,7 +250,9 @@ $("board").onclick=async()=>{
  add("small","Select a model for notes and revision. * indicates corrected time. Compare matching challenges and revisions.");render();
 };
 $("png").onclick=()=>{
- const source=$("monitor").firstElementChild.cloneNode(true),w=tall?1080:1920,h=tall?1920:1080;
+ const svg=$("monitor").firstElementChild;
+ if(!svg)return;
+ const source=svg.cloneNode(true),w=tall?1080:1920,h=tall?1920:1080;
  source.setAttribute("width",w);source.setAttribute("height",h);
  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(source)],{type:"image/svg+xml"})),im=new Image();
  im.onload=()=>{const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0);URL.revokeObjectURL(url);const a=document.createElement("a");a.href=c.toDataURL();a.download=(run||"keep-or-kill")+"-"+(w>h?"wide":"short")+".png";a.click()};
@@ -273,15 +276,19 @@ document.onkeydown=e=>{
  if(e.code==="KeyF")air();
 };
 async function initialize(){
- const setup=document.querySelector("aside");
- setup.inert=true;
- info=await api("init");
- for(const [id,challenge] of Object.entries(info.challenges)){
-  $("mode").add(new Option([challenge.title,challenge.tier,challenge.labels.length].join(" · "),id))
+ const setup=document.querySelector("aside"),bar=document.querySelector("header");
+ setup.inert=true;bar.inert=true;
+ try{
+  info=await api("init");
+  for(const [id,challenge] of Object.entries(info.challenges)){
+   $("mode").add(new Option([challenge.title,challenge.tier,challenge.labels.length].join(" · "),id))
+  }
+  mode=$("mode").value;
+  $("revision").textContent="GRADER "+info.revision.slice(0,10);
+  setup.inert=false;bar.inert=false;sync();
+ }catch(err){
+  msg(err.message||"Could not connect to Studio");
  }
- mode=$("mode").value;
- $("revision").textContent="GRADER "+info.revision.slice(0,10);
- setup.inert=false;sync();
 }
 const ready=initialize();
 

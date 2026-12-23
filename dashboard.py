@@ -81,18 +81,24 @@ def api(data):
     with tempfile.TemporaryDirectory() as tmp:
         seed = Path(tmp)
         v.snapshot(v.STARTS[mode],seed)
+        expected = set()
         for p in seed.iterdir():
+            expected.add(p.name)
             f = folder/p.name
-            if f.resolve().parent != folder.resolve() or f.is_symlink() or (f.exists() and f.stat().st_size>1000000):
+            if f.resolve().parent != folder.resolve() or v.ga.linked(f) or (f.exists() and f.stat().st_size>1000000):
                 raise ValueError("Unexpected workspace file " + p.name)
-        if action == "diff":
-            changes = {}
-            for p in sorted(seed.iterdir()):
-                f = folder/p.name
-                after = v.read(f) if f.is_file() else ""
-                changes[p.name] = "".join(difflib.unified_diff(v.read(p).splitlines(True),
-                              after.splitlines(True),"Before","After",n=2))[:24000]
-            return changes
+        changes = {}
+        for p in sorted(seed.iterdir()):
+            f = folder/p.name
+            after = f.read_bytes().decode("utf-8-sig", errors="replace").replace("\r\n", "\n").replace("\r", "\n") if f.is_file() else ""
+            changes[p.name] = "".join(difflib.unified_diff(v.read(p).splitlines(True),
+                          after.splitlines(True),"Before","After",n=2))[:24000]
+        for p in sorted(folder.rglob("*")):
+            if p.is_file() and not v.ga.ignored(p):
+                key = p.relative_to(folder).as_posix()
+                if key not in expected:
+                    changes[key] = f"Extra file ({p.stat().st_size} bytes) — not staged during verification"
+        return changes
 class Handler(BaseHTTPRequestHandler):
     def send(self, body, typ="application/json", status=200):
         self.send_response(status)
@@ -132,7 +138,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=="__main__":
     if not shutil.which("git"):
-        sys.exit("Git is required. Install Git for Windows, then reopen Studio.")
+        print("Note: Git was not found on PATH. File Gauntlet works without Git; install Git to run Speedrun and Ripple.",flush=True)
     with ThreadingHTTPServer(("127.0.0.1",0),Handler) as server:
         server.address = "127.0.0.1:"+str(server.server_port)
         url = "http://"+server.address
