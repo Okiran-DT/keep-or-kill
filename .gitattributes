@@ -1,0 +1,7 @@
+* text=auto
+samples/** -text
+tests/** -text
+arena/** -text
+*.bundle binary
+*.png binary
+*.cmd text eol=crlf

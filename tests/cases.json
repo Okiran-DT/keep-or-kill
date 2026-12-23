@@ -1,0 +1,42 @@
+{
+  "export": [
+    "code/export.py",
+    "Python 3.11+"
+  ],
+  "clock": [
+    "web/time.js",
+    "Node 18+"
+  ],
+  "page": [
+    "web/index.html",
+    "Python 3.11+"
+  ],
+  "release": [
+    "config/release.toml",
+    "Python 3.11+"
+  ],
+  "rank": [
+    "code/rank.sql",
+    "Python 3.11+"
+  ],
+  "captions": [
+    "media/teaser.vtt",
+    "Python 3.11+"
+  ],
+  "pack": [
+    "archive/release.zip",
+    "Python 3.11+"
+  ],
+  "poster": [
+    "images/cover.png",
+    "Pillow"
+  ],
+  "sound": [
+    "media/mono.wav",
+    "FFmpeg"
+  ],
+  "clip": [
+    "media/preview.mp4",
+    "FFmpeg + FFprobe"
+  ]
+}

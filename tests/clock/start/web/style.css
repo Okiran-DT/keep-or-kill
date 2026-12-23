@@ -1,0 +1,6 @@
+body{margin:0;background:#0c2230;color:#fff8df;font:18px system-ui}
+main{max-width:640px;margin:6vh auto;padding:20px}
+img,audio{width:100%;border-radius:12px}
+p{border-bottom:1px solid #41616b;padding-bottom:15px}
+time{float:right;color:#81e5ce;font-variant-numeric:tabular-nums}
+small{display:block;color:#81e5ce;letter-spacing:3px;margin:24px 0 10px}

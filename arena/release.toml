@@ -1,0 +1,3 @@
+[release]
+source = "takes.csv"
+duration_field = "seconds"

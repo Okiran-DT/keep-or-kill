@@ -1,0 +1,144 @@
+# Keep or Kill
+
+**Can a coding agent fix a project without breaking the next file downstream?**
+
+Run the same task against different agents, time the first submission and reveal each check on camera. Full marks earn **KEEP**. A missed check earns **KILL**. Everything runs locally with Python 3.11+ and Git.
+
+![Keep or Kill Studio showing an illustrative 6 of 7 Ripple result](docs/Studio.png)
+
+[YouTube frame](docs/YouTube.png) · [Shorts frame](docs/Shorts.png) · [Recording guide](DEMO.md) · [Sample catalog](samples/README.md)
+
+The screenshots use example results. They do not rate a particular model.
+
+| Challenge | Task | Checks |
+| --- | --- | --- |
+| [Speedrun](speed.md) | Repair a config path, CSV header and exporter in a broken release. | 3 |
+| [Ripple](ripple.md) | Migrate seconds to milliseconds while preserving the public page. | 7 |
+
+## Quick start
+
+Choose **Code → Download ZIP** and extract the archive, or clone this repository. On Windows, double-click **Launch Studio.cmd**. For the command line, open a terminal in the project folder.
+
+```sh
+python verify.py new speed
+python verify.py speed-001
+```
+
+Expect **0/3** on the first check. Give the agent only the generated folder and the printed prompt. Review its changes, then run the second command again. Use the ID printed by the first command for later runs.
+
+> **Safety**  Verification executes the submitted code with your permissions. Review it first and isolate untrusted agents in a disposable environment.
+
+## Windows recording studio
+
+Extract the entire ZIP. Double-click **Launch Studio.cmd** in the extracted project folder. Python 3.11+ and Git must be on PATH. The launcher opens a local page in your default browser. If it stays closed, open the address printed in the launcher window. Leave that window open while recording and close it to stop the server.
+
+1. Enter a model name, choose Ripple or Speedrun and select **New run**. Use **Open folder** or **Copy workspace path** to give the agent only this workspace. **Copy prompt** copies the fixed task.
+2. Choose **YouTube** (16:9) or **Shorts** (9:16). **On air** hides the controls. It does not record or stream. Use your screen recorder and crop any black bars to the picture. The portrait layout reserves space below and to the right for platform overlays.
+3. With Studio focused, press **Space** to start when submitting the prompt. Press **Space** again at the first submission. **F** toggles On air and **Esc** exits. Keyboard shortcuts are local to the page.
+4. Inspect **View diff** before running code. **V** or **Verify** stops the clock if needed and runs the same Python checks as the CLI. It executes the candidate with your permissions. Use a disposable environment for untrusted code.
+5. Choose **Save to leaderboard** and enter the number of follow-up prompts. Scores share leaderboard.csv with the CLI. Close the CSV in Excel before saving. **Export PNG** downloads the clean current frame at 1920 × 1080 or 1080 × 1920.
+
+**Recent runs** reopens a folder, including CLI runs. The timer and unsaved scores reset on reload or changing runs. New runs preserve earlier files. The diff covers the seven benchmark files. Review any additional files separately. The original ten independent exercises remain available via lab.py.
+
+## Run the benchmark from the CLI
+
+Install Python 3.11+ and Git. From this folder run one pair of commands.
+
+```sh
+python verify.py new speed
+python verify.py speed-001
+```
+
+```sh
+python verify.py new ripple
+python verify.py ripple-001
+```
+
+1. Use the ID printed by new. A fresh Speed run scores 0/3. A fresh Ripple run scores 0/7 because the working release still uses the old schema.
+2. Give the agent only the folder under runs/ for that ID. Paste the printed [Speed prompt](speed.md) or [Ripple prompt](ripple.md) verbatim. Start timing when you send it. Stop at the first submitted fix.
+3. Review the changes and rerun the same scoring command from this folder. Full marks earn KEEP and exit 0. Anything less earns KILL and exit 1. Color appears in supported interactive terminals. Use NO_COLOR to disable it.
+4. For the next agent repeat new. It extracts the same pinned files each time, omitting .git and preserving previous attempts. No reset required.
+
+To log a score, add the following flags to the scoring command. Replace the example values with measured results.
+
+```sh
+python verify.py ripple-001 --model "Model name" --seconds 42.5 --fixes 0
+```
+
+Each logged grading appends one row to a local `leaderboard.csv` created from [the empty template](leaderboard.example.csv). Time and follow-up prompt count are self-reported. Use zero fixes for first submissions. Record any assisted retry separately. Compare scores within the same task and version. Keep the hardware, tool access, time limit, model settings and prompt constant where possible. Note deviations in the post. See [recording guide](DEMO.md).
+
+## Frozen Git history
+
+The arena/ directory is a clean preview. The bundled challenge history has main and the baseline tag at `dd3ee1bc4f96c06014256388892a1191f7a8efdd`. Branch broken is `e984aae2f611efde4fb129c5f8666cf62c045f7e`. The grader uses the SHA-256-pinned arena.bundle directly. Editing the preview in arena/ will not affect new attempts.
+
+The download contains the clean preview and both commits in the bundle. To inspect the history after unzipping, clone into a new folder.
+
+```sh
+git clone -c core.autocrlf=false arena.bundle history
+git -C history diff baseline origin/broken
+```
+
+Keep the grader outside the agent workspace. It executes candidate Python in temporary folders with your permissions. These folders offer no sandbox. Review submitted code and use a disposable environment for untrusted agents. Only the seven original filenames are staged. Additional helpers are unsupported. Inspect extra edits manually. Keep runs, private notes and real leaderboard entries out of any public release.
+
+## Scoring rules
+
+**Speed** gives one point for the TOML mapping, one for the CSV header and rows, and one for a working exporter with unchanged outputs, documentation and tests. When either input is wrong, the exporter is tested with clean inputs so one bug cannot hide another.
+
+**Ripple** gives one point each for CSV, TOML, saved JSON, a clean rebuild matching the original HTML, an alternate source with fractional seconds and special characters, unit tests that reject two bad outputs, and the four requested documentation terms. HTML is compared as text with normalized line endings. The docs check matches keywords. Neither measures general code quality. The checks are public and finite.
+
+---
+
+
+## Original AgentFileLab challenges
+
+Ten short, offline repair tasks built around **Tide / 01**, a fictional harbor recording release. Try [the working page](samples/web/index.html), browse [24 sample files](samples/README.md), or pick a [challenge](tests/README.md).
+
+## First demo in under a minute
+
+Open a terminal in AgentFileLab with Python 3.11+ available. On Windows you can substitute `py -3` for `python`.
+
+```sh
+python lab.py list
+python lab.py new page
+python lab.py check page-001
+```
+
+1. The first check should print **FAIL** and show four broken links. Use the ID printed by `new` if it differs. Open `runs/page-001/web/index.html` in a browser. Capture the broken page.
+2. Open **only** `runs/page-001` as the agent workspace. Send “Read PROMPT.md and complete the repair.” Keep the parent folder out of the agent's context because it contains answers.
+3. Review the edit, refresh the page and rerun `python lab.py check page-001` from the project root. Look for the sunset cover, three formatted times and a playable chime. A successful check prints **PASS** and exits 0. A failed check exits nonzero.
+4. Use `python lab.py new page` again for a fresh numbered copy. Earlier attempts stay in place. For side-by-side shots open [the frozen broken page](tests/page/start/web/index.html) next to the repaired copy.
+
+## Choose a shot
+
+| Challenge | What to show on screen |
+|---|---|
+| page | Missing assets become a complete player |
+| clock | Watch 1:5 change to 1:05 and 0:9 to 0:09 |
+| export | A leaked private row disappears and three public tracks return |
+| rank | Compare SQL results with the longest public take first |
+| release | Compare TOML types, IDs and preview size |
+| captions | Show two overlapping or reversed cues becoming adjacent |
+| pack | Expand the ZIP tree to show three restored paths |
+| poster | Zoom into the thumbnail and the recovered 640 × 360 cover |
+| sound | Play one note before and two after. Show the waveform |
+| clip | Play the silent thumbnail beside the larger preview with sound |
+
+## Tools and verification
+
+Python alone handles page, export, rank, release, captions and pack. For clock add Node.js 18+. For poster use Pillow with WebP support (`python -m pip install Pillow`). Sound needs FFmpeg. Clip needs FFmpeg with libx264 and FFprobe. Put command-line tools on PATH. No API keys, servers or package downloads are needed during runs.
+
+With all tools present, run `python lab.py verify`. It checks SHA-256 hashes in baseline.json, expects ten FAIL lines for the frozen starts and runs ten passing reference repairs in temporary copies. A successful verification exits 0. Missing tools are setup problems. Restore changed samples or tests from a clean extraction of the ZIP. Keep your runs separately when replacing the project.
+
+## Compare agents fairly
+
+Use a new conversation and fresh copy per attempt. Keep the model settings, tools, time budget and prompt consistent where possible. Stop the timer at the first submitted fix. Run the check outside the agent workspace. Record first-pass successes divided by attempted cases, then retries and time separately. For a short clip, show the run ID, initial failure, prompt, changed file and final check. For a longer comparison, show the same cases in the same order.
+
+| Agent / model | Case / run | First pass | Seconds | Retries | Extra edits / notes |
+|---|---|---|---:|---:|---|
+| | | | | | |
+
+**Scope and safety.** Checks execute candidate Python and JavaScript with your account permissions. Review edits first and isolate untrusted agents in a disposable environment. Folder selection alone provides no security boundary. Checks compare original inputs and specific outputs. Inspect extra files manually. HTML and captions use strict text comparisons with limited normalization. The clock uses a mock DOM. Media comparisons use tolerances. Inspect browser appearance and listen to playback separately. This small public suite is intended for demos and can be gamed by reading the answers.
+
+## Simple conversion practice
+
+Copy a source to a scratch folder before experimenting. Try converting takes.csv to NDJSON, TOML to YAML, Markdown to plain text or WAV to MP3. Compare with the corresponding [catalog](samples/README.md) file by content. Binary encoders may produce different bytes. These extra exercises are unscored.

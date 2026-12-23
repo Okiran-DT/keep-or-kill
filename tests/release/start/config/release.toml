@@ -1,0 +1,8 @@
+[release]
+title = "Tide / 01"
+tracks = [1, 2, 3]
+listed = "true"
+
+[preview]
+width = 320
+height = 200
