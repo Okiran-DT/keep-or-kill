@@ -243,6 +243,29 @@ class Harness(unittest.TestCase):
         self.assertTrue(data["checks"][0]["passed"])
         self.assertEqual(data["saved"]["Plan"],"Free")
 
+    def test_gltf_exporter_metadata_and_geometry(self):
+        key="model/flag.gltf"
+        path=self.root/key
+        path.parent.mkdir()
+        doc=json.loads(ga.target("meshes",key))
+        doc["asset"]["generator"]="Example exporter"
+        doc["bufferViews"][0].update(target=34962,byteOffset=0,byteStride=12)
+        doc["accessors"][0]["name"]="Position"
+        doc["meshes"][0]["primitives"][0]["mode"]=4
+        path.write_text(json.dumps(doc))
+        self.assertTrue(ga.verify_file("meshes",key,self.root))
+        for section,change in [
+            ("accessors",{"max":[1,1,0]}),("accessors",{"componentType":5123}),
+            ("buffers",{"uri":json.loads((ga.LIB/key).read_bytes())["buffers"][0]["uri"]}),
+            ("bufferViews",{"byteOffset":4}),("nodes",{"scale":[2,2,1]}),
+            ("meshes",{"primitives":[{"attributes":{"POSITION":1}}]})
+        ]:
+            altered=json.loads(json.dumps(doc))
+            altered[section][0].update(change)
+            path.write_text(json.dumps(altered))
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                ga.verify_file("meshes",key,self.root)
+
     def test_new_gauntlet_and_lab_integration(self):
         # Semantic mesh float precision + JSONC comment requirement
         self.assertEqual(

@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id), navy="#0D1526", slate="#16223B", copper
 const esc=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 const short=(s,n)=>Array.from(s).length>n?Array.from(s).slice(0,n-1).join("")+"…":s;
 let run="",mode="",tall=false,busy=false,result=null,reveal=0,elapsed=0,since=0,info,notice;
+const inactiveTick="#425779";
 let comparing=false,cmpFmt="yt",boardRows=[];
 const SUITES={"tide-code":"Tide · Code","pier-shop":"Pier Shop · Gauntlet","tide-lab":"Tide · Lab"};
 const ms=()=>elapsed+(since?performance.now()-since:0);
@@ -39,6 +40,8 @@ function frame(vertical,title,badge){
   for(let i=0;i<4;i++)s+=stripe(-120+i*26,0,120,225,i===0?brightCopper:i===1?copper:"#31476a",105);
   s+='</g>';
  }
+ // Leave the Shorts action rail and bottom overlays clear. Only the backdrop bleeds.
+ if(vertical)s+='<g id="shorts-content" transform="translate(8 32) scale(.82)">';
  s+=display(p,y,"KEEP",32,white,"start",0,-9)+display(p+69,y-4,"OR",18,brightCopper,"start",0,-9)+display(p+97,y,"KILL",32,white,"start",0,-9);
  s+=tag(w-p,y-4,badge,vertical?14:17,brightCopper,"end",vertical?260:310);
  if(!vertical)s+=tag(w/2,y-5,title.toUpperCase(),19,white,"middle",540);
@@ -46,8 +49,8 @@ function frame(vertical,title,badge){
  if(vertical)s+=tag(w/2,120,title.toUpperCase(),16,white,"middle",445);
  return s;
 }
-function paint(s){
- $("monitor").innerHTML=s+"</svg>";
+function paint(s,vertical){
+ $("monitor").innerHTML=s+(vertical?"</g>":"")+"</svg>";
  for(const node of $("monitor").querySelectorAll("text[data-fit]")){
   const width=Number(node.dataset.fit);
   if(!width)continue;
@@ -73,7 +76,7 @@ function draw(){
  s+='<g id="dial">';
  for(let i=0;i<=100;i++){
   const major=i%10===0;
-  s+='<g transform="rotate('+(-125+i*2.5)+' '+cx+' '+cy+')">'+rect(cx-(major?2.5:1.4),cy-r,major?5:2.8,major?21:10,i<=Math.floor(100*(ms()%60000)/60000)?color:"#425779",1)+'</g>';
+  s+='<g transform="rotate('+(-125+i*2.5)+' '+cx+' '+cy+')">'+rect(cx-(major?2.5:1.4),cy-r,major?5:2.8,major?21:10,i<=Math.floor(100*(ms()%60000)/60000)?color:inactiveTick,1)+'</g>';
  }
  s+='</g>';
  s+=tag(cx,cy-(tall?44:65),"ELAPSED",tall?13:17,grey);
@@ -101,7 +104,7 @@ function draw(){
   const count=done?passed+" OF "+n+" PASSED":n+(n===1?" CHECK":" CHECKS");
   s+=tag(179,y0+57,count,17,ink,"middle",195)+tag(w-179,y0+57,ch.tier.toUpperCase(),17,ink);
  }
- paint(s);
+ paint(s,tall);
 }
 function parseScore(row){
  const [a,b]=String(row["Checks Passed"]||"0/1").split("/").map(Number);
@@ -143,12 +146,12 @@ function cmpVerdictSummary(a,b){
  return {headline:"BOTH KILL",sub:"TIED AT "+a["Checks Passed"]+" CHECKS",color:red};
 }
 function drawCompare(){
- const v=cmpFmt==="short",w=v?540:1280,[a,b]=cmpPair(),ch=info.challenges[$("cmp-mode").value];
+ const v=cmpFmt==="short",isX=cmpFmt==="x",w=v?540:1280,[a,b]=cmpPair(),ch=info.challenges[$("cmp-mode").value];
  let s=frame(v,ch.title+"  /  "+ch.tier,"HEAD-TO-HEAD");
  if(!a||!b){
   s+=display(w/2,371,"PICK YOUR MATCHUP",v?50:86,white,"middle",w-100,-8);
   s+=tag(w/2,427,"TWO SEPARATE RUNS  /  SAME START + GRADER",v?14:20,brightCopper,"middle",w-90);
-  return paint(s);
+  return paint(s,v);
  }
  const summary=cmpVerdictSummary(a,b);
  function card(row,x,y,width,height,side){
@@ -174,16 +177,17 @@ function drawCompare(){
  if(v){
   card(a,36,140,468,253,"A");card(b,36,427,468,253,"B");
  }else{
-  card(a,54,111,560,425,"A");card(b,666,111,560,425,"B");
+  const top=isX?238:111;
+  card(a,54,top,560,425,"A");card(b,666,top,560,425,"B");
  }
- const vy=v?410:324;
+ const vy=v?410:isX?451:324;
  s+=circle(w/2,vy,v?24:44,navy)+circle(w/2,vy,v?20:38,brightCopper)+display(w/2-2,vy+(v?10:18),"VS",v?23:43,navy,"middle",0,-9);
- const bottom=v?747:617;
- s+=display(w/2-5,bottom,summary.headline,v?54:72,summary.color===red?"#ff635f":"#4ade80","middle",w-110,-8);
+ const bottom=v?747:isX?166:617;
+ s+=display(w/2-5,bottom,summary.headline,v?54:isX?82:72,summary.color===red?"#ff635f":"#4ade80","middle",w-110,-8);
  s+=tag(w/2,bottom+(v?34:40),summary.sub,v?16:22,white,"middle",w-100);
  const corrected=[a,b].some(r=>parseScore(r).sec!==parseScore(r).measured);
- s+=tag(w/2,bottom+(v?63:73),"GRADER "+a.Revision.slice(0,10)+(corrected?"  /  * CORRECTED TIME":""),v?12:14,grey);
- paint(s);
+ s+=tag(w/2,isX?699:bottom+(v?63:73),"GRADER "+a.Revision.slice(0,10)+(corrected?"  /  * CORRECTED TIME":""),v?12:14,grey);
+ paint(s,v);
 }
 function syncCompareSelectors(){
  if(!info)return;
@@ -203,10 +207,10 @@ function syncCompareSelectors(){
  }
  syncCompareContenders();
 }
-function syncCompareContenders(){
+function syncCompareContenders({swap=false}={}){
  const pool=cmpPool(),sa=$("cmp-a"),sb=$("cmp-b");
  const previous=el=>el.selectedOptions[0]?.dataset.key;
- const pa=previous(sa),pb=previous(sb);
+ const pa=previous(swap?sb:sa),pb=previous(swap?sa:sb);
  function fill(el,prev,include){
   el.replaceChildren();
   pool.forEach((r,i)=>{
@@ -268,7 +272,7 @@ function tick(now){
   const dial=$("dial"),last=Math.floor(100*(t%60000)/60000);
   if(dial.dataset.last!==String(last)){
    for(let i=0;i<dial.children.length;i++){
-    const bar=dial.children[i].firstElementChild,color=i<=last?brightCopper:"#243454";
+    const bar=dial.children[i].firstElementChild,color=i<=last?brightCopper:inactiveTick;
     if(bar.getAttribute("fill")!==color)bar.setAttribute("fill",color);
    }
    dial.dataset.last=last;
@@ -455,7 +459,7 @@ $("cmp-b").onchange=draw;
 $("cmp-yt").onclick=()=>{cmpFmt="yt";syncCompareContenders()};
 $("cmp-x").onclick=()=>{cmpFmt="x";syncCompareContenders()};
 $("cmp-short").onclick=()=>{cmpFmt="short";syncCompareContenders()};
-$("cmp-swap").onclick=()=>{const t=$("cmp-a").value;$("cmp-a").value=$("cmp-b").value;syncCompareContenders();$("cmp-b").value=t;draw()};
+$("cmp-swap").onclick=()=>{syncCompareContenders({swap:true})};
 $("cmp-copy").onclick=()=>{
  const [a,b]=cmpPair();if(!a||!b)return;
  const cm=$("cmp-mode").value,ch=info.challenges[cm],sum=cmpVerdictSummary(a,b);

@@ -440,18 +440,37 @@ def parse_mesh(key, text):
         return dict(normals=normals, verts=verts)
     if key == "model/flag.gltf":
         doc = json.loads(text)
-        uri = doc["buffers"][0]["uri"]
-        prefix = "data:application/octet-stream;base64,"
-        if not uri.startswith(prefix):
-            raise ValueError("Expected base64 octet-stream buffer URI")
-        raw = base64.b64decode(uri[len(prefix):])
+        # Follow the fixture's scene and POSITION references. Ignore exporter
+        # annotations such as names, extras, generator and vertex target hints.
+        scene, = doc["scenes"]
+        node, = doc["nodes"]
+        mesh, = doc["meshes"]
+        primitive, = mesh["primitives"]
+        acc, = doc["accessors"]
+        view, = doc["bufferViews"]
+        buf, = doc["buffers"]
+        compare((doc["asset"]["version"],doc.get("scene",0),scene["nodes"],node["mesh"]),
+                ("2.0",0,[0],0),"scene")
+        compare((primitive.get("mode",4),primitive["attributes"],"indices" in primitive),
+                (4,{"POSITION":0},False),"triangle")
+        compare((acc["bufferView"],acc["componentType"],acc["count"],acc["type"],
+                 acc.get("byteOffset",0),acc.get("normalized",False),"sparse" in acc),
+                (0,5126,3,"VEC3",0,False,False),"POSITION accessor")
+        compare((view["buffer"],view["byteLength"],view.get("byteOffset",0),
+                 view.get("byteStride",12),view.get("target",34962),buf["byteLength"]),
+                (0,36,0,12,34962,36),"vertex layout")
+        prefix,_,payload=buf["uri"].partition(",")
+        if prefix not in ("data:application/octet-stream;base64","data:application/gltf-buffer;base64"):
+            raise ValueError("Expected embedded base64 vertex data")
+        raw = base64.b64decode(payload,validate=True)
         if len(raw) != 36:
             raise ValueError(f"Expected 36-byte vertex buffer, got {len(raw)}")
         nums = [round(x, 4) for x in struct.unpack("<9f", raw)]
         verts = [tuple(nums[i:i+3]) for i in range(0, 9, 3)]
-        acc = doc["accessors"][0]
-        doc["buffers"][0]["uri"]=verts
-        return doc
+        return dict(verts=verts,minimum=acc["min"],maximum=acc["max"],
+                    translation=node.get("translation",[0,0,0]),scale=node.get("scale",[1,1,1]),
+                    rotation=node.get("rotation",[0,0,0,1]),
+                    matrix=node.get("matrix",[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]))
     raise ValueError("Unknown mesh " + key)
 
 
