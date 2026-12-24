@@ -103,7 +103,7 @@ python verify.py ripple-001
 ```
 
 1. Use the ID printed by new. A fresh Speed run scores 0/3. A fresh Ripple run scores 0/7 because the working release still uses the old schema.
-2. Give the agent only the folder under runs/ for that ID. Paste the printed task verbatim. Start timing when you send it. Stop at the first submitted fix.
+2. Give the agent only the printed workspace folder (created outside this repository in `~/bench-runs` by default, or set `KEEP_OR_KILL_RUNS` to another external folder). Paste the printed task verbatim. Start timing when you send it. Stop at the first submitted fix.
 3. Review the changes and rerun the same scoring command from this folder. Full marks earn KEEP and exit 0. Anything less earns KILL and exit 1. Color appears in supported interactive terminals. Use NO_COLOR to disable it.
 4. For the next agent repeat new. It extracts the same pinned files each time, omitting .git and preserving previous attempts. No reset required.
 
@@ -126,7 +126,7 @@ python verify.py repair-001 --json --model "Demo" --tool "Editor" --plan "Free" 
 
 Use the actual run ID. Pass `--date YYYY-MM-DD` to override the local date. JSON grades include check labels, pass flags, diagnostics, verdict, run ID, starting fingerprint and grader revision. A KILL still writes valid JSON and exits 1. Usage errors exit 2. CLI times and follow-up counts are supplied by the operator. Both interfaces reject spreadsheet formula prefixes in free-text fields.
 
-The revision is a SHA-256 digest of the grading modules, challenge definitions, prompts, starting identifiers and fixture catalog, normalized for line endings. It works in ZIP downloads without Git history. Keep each `runs/NAME.json` sidecar alongside the workspace and outside the agent's folder. Start a new run if the grader changes. Old folders without sidecars report an untracked start. Compare only matching revisions and starts.
+The revision is a SHA-256 digest of the grading modules, challenge definitions, prompts, starting identifiers and fixture catalog, normalized for line endings. It works in ZIP downloads without Git history. Generated workspaces live outside the repository (`~/bench-runs` by default, configurable via `KEEP_OR_KILL_RUNS`), while per-run provenance sidecars stay inside `.run-meta/` in the grader folder so agents cannot browse answers or run metadata. Start a new run if the grader changes. Old folders without sidecars report an untracked start. Compare only matching revisions and starts.
 
 ## Harness tests
 

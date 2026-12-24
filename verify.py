@@ -24,7 +24,13 @@ ROOT = Path(__file__).resolve().parent
 BUNDLE = ROOT / "arena.bundle"
 STARTS = {"ripple": "dd3ee1bc4f96c06014256388892a1191f7a8efdd",
           "speed": "e984aae2f611efde4fb129c5f8666cf62c045f7e"}
-RUNS = ROOT / "runs"
+def default_runs():
+    override = os.environ.get("KEEP_OR_KILL_RUNS", "").strip()
+    return Path(override).expanduser() if override else Path.home() / "bench-runs"
+
+
+RUNS = default_runs()
+META = ROOT / ".run-meta"
 BASE = STARTS["ripple"]
 STARTS.update({m:ga.fingerprint(m) for m in ga.CASES})
 STARTS.update({m:lab.fingerprint(m) for m in lab.CASES})
@@ -273,21 +279,34 @@ def revision():
 REVISION=revision()
 
 
+def runs_root():
+    base = Path(RUNS).expanduser()
+    if base.exists() and ga.linked(base):
+        raise ValueError("Workspace root cannot be a symlink or junction: " + str(base))
+    resolved = base.resolve()
+    repo = ROOT.resolve()
+    if resolved == repo or resolved.is_relative_to(repo) or repo.is_relative_to(resolved):
+        raise ValueError("Workspace root must be outside the repository. Set KEEP_OR_KILL_RUNS to an external folder.")
+    return base
+
+
 def new_run(mode):
     if mode in TIDE and not shutil.which("git"):
         raise ValueError("Install Git to create a Speedrun or Ripple workspace.")
-    RUNS.mkdir(exist_ok=True)
+    base = runs_root()
+    base.mkdir(parents=True, exist_ok=True)
     i=1
     while True:
-        folder=RUNS/f"{mode}-{i:03}"
+        folder=base/f"{mode}-{i:03}"
         try:
             folder.mkdir()
             break
         except FileExistsError:
             i+=1
     prepare(mode,folder)
+    META.mkdir(parents=True, exist_ok=True)
     meta=dict(start=STARTS[mode],revision=REVISION,run_key=uuid.uuid4().hex)
-    (RUNS/(folder.name+".json")).write_text(json.dumps(meta),encoding="utf8")
+    (META/(folder.name+".json")).write_text(json.dumps(meta),encoding="utf8")
     return folder
 
 
@@ -295,10 +314,13 @@ def evaluate(name):
     mode=name.split("-")[0]
     if mode not in STARTS or not re.fullmatch(r"[a-z][a-z0-9_]*-[0-9]+",name):
         raise ValueError("Invalid run ID")
-    folder=RUNS/name
-    if not folder.is_dir() or ga.linked(folder) or folder.resolve().parent!=RUNS.resolve():
+    base = runs_root()
+    folder=base/name
+    if not folder.is_dir() or ga.linked(folder) or folder.resolve().parent!=base.resolve():
         raise ValueError("Unknown or linked workspace")
-    sidecar=RUNS/(name+".json")
+    sidecar=META/(name+".json")
+    if not sidecar.is_file():
+        sidecar=base/(name+".json")
     meta=json.loads(sidecar.read_bytes()) if sidecar.is_file() else {}
     if meta and (meta["start"]!=STARTS[mode] or meta["revision"]!=REVISION):
         raise ValueError("Benchmark changed since this run was created. Start a fresh run.")
@@ -414,11 +436,14 @@ def main():
     if args.item=="new":
         if not args.mode:
             return fail("choose a challenge from python verify.py list")
-        folder=new_run(args.mode)
+        try:
+            folder=new_run(args.mode)
+        except (OSError,ValueError) as exc:
+            return fail(str(exc))
         if args.json:
-            output(dict(run=folder.name,mode=args.mode,revision=REVISION,**catalog()[args.mode]))
+            output(dict(run=folder.name,workspace=str(folder),mode=args.mode,revision=REVISION,**catalog()[args.mode]))
         else:
-            print("Workspace  runs/"+folder.name)
+            print("Workspace  "+str(folder))
             print(task(args.mode))
             print("python verify.py "+folder.name)
         return 0

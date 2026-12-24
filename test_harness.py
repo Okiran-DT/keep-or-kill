@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -27,6 +28,7 @@ class Harness(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         for obj, key, value in [(v, "RUNS", self.root/"runs"),
+                                (v, "META", self.root/"meta"),
                                 (scores, "BOARD", self.root/"board.csv"),
                                 (dashboard, "RESULTS", {})]:
             ctx = patch.object(obj,key,value)
@@ -179,12 +181,26 @@ class Harness(unittest.TestCase):
 
     def test_start_provenance(self):
         folder=v.new_run("repair")
-        path=folder.with_suffix(".json")
+        self.assertFalse(folder.with_suffix(".json").exists())
+        path=v.META/(folder.name+".json")
         meta=json.loads(path.read_bytes())
         meta["revision"]="old"
         path.write_text(json.dumps(meta))
         with self.assertRaisesRegex(ValueError,"fresh run"):
             v.evaluate(folder.name)
+
+    def test_workspace_isolation(self):
+        for bad in (v.ROOT, v.ROOT/"runs", v.ROOT.parent):
+            with patch.object(v, "RUNS", bad):
+                with self.assertRaisesRegex(ValueError, "outside the repository"):
+                    v.new_run("repair")
+        folder=v.new_run("repair")
+        self.assertFalse(any(v.RUNS.glob("*.json")))
+        self.assertTrue((v.META/(folder.name+".json")).is_file())
+        # Legacy fallback when metadata sits beside the run folder instead of META.
+        legacy = folder.with_suffix(".json")
+        shutil.move(v.META/(folder.name+".json"), legacy)
+        self.assertEqual(v.evaluate(folder.name)["run_key"], json.loads(legacy.read_bytes())["run_key"])
 
     def test_attempt_history(self):
         folder=v.new_run("repair")
@@ -219,13 +235,17 @@ class Harness(unittest.TestCase):
         self.assertEqual(new["First score"],"")
 
     def test_cli(self):
+        repo=self.root/"repo"
+        ext_runs=self.root/"ext-runs"
+        repo.mkdir()
         for name in ("verify.py","scores.py","gauntlet.py","lab.py","baseline.json","speed.md","ripple.md"):
-            shutil.copy(v.ROOT/name,self.root)
-        shutil.copytree(ga.LIB,self.root/"library")
-        shutil.copytree(v.ROOT/"tests",self.root/"tests")
-        shutil.copytree(v.ROOT/"samples",self.root/"samples")
-        def cli(*args,code=0):
-            proc=subprocess.run([sys.executable,"verify.py",*args,"--json"],cwd=self.root,capture_output=True)
+            shutil.copy(v.ROOT/name,repo)
+        shutil.copytree(ga.LIB,repo/"library")
+        shutil.copytree(v.ROOT/"tests",repo/"tests")
+        shutil.copytree(v.ROOT/"samples",repo/"samples")
+        def cli(*args,code=0,runs_dir=ext_runs):
+            env=dict(os.environ, KEEP_OR_KILL_RUNS=str(runs_dir))
+            proc=subprocess.run([sys.executable,"verify.py",*args,"--json"],cwd=repo,env=env,capture_output=True)
             self.assertEqual(proc.returncode,code,proc.stderr+proc.stdout)
             return json.loads(proc.stdout)
         listing=cli("list")
@@ -233,12 +253,17 @@ class Harness(unittest.TestCase):
         self.assertIn("megagauntlet",listing["challenges"])
         self.assertIn("export",listing["challenges"])
         self.assertIn("error",cli("new",code=2))
-        run=cli("new","repair")["run"]
+        self.assertIn("outside the repository",cli("new","repair",code=2,runs_dir=repo/"runs")["error"])
+        created=cli("new","repair")
+        run=created["run"]
+        ws=Path(created["workspace"])
+        self.assertEqual(ws.resolve(),(ext_runs/run).resolve())
+        self.assertFalse(ws.resolve().is_relative_to(repo.resolve()))
         self.assertIn("error",cli(run,"--model","QA",code=2))
         self.assertEqual(cli(run,code=1)["verdict"],"KILL")
         cli(run,"--model","=bad","--seconds","4","--fixes","0",code=2)
-        self.assertFalse((self.root/"leaderboard.csv").exists())
-        shutil.copy(ga.LIB/ga.JSON,self.root/"runs"/run/ga.JSON)
+        self.assertFalse((repo/"leaderboard.csv").exists())
+        shutil.copy(ga.LIB/ga.JSON,ws/ga.JSON)
         data=cli(run,"--model","QA","--seconds","8","--fixes","0","--tool","Test","--plan","Free")
         self.assertTrue(data["checks"][0]["passed"])
         self.assertEqual(data["saved"]["Plan"],"Free")

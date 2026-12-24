@@ -1,4 +1,5 @@
 /runs/
+/.run-meta/
 /history/
 /leaderboard.csv
 __pycache__/

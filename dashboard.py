@@ -26,9 +26,10 @@ ASSETS = {"/": ("index.html","text/html"), "/app.js": ("app.js","text/javascript
 
 
 def runs():
-    if not v.RUNS.exists():
+    base = v.runs_root()
+    if not base.exists():
         return []
-    return sorted([p.name for p in v.RUNS.iterdir() if p.is_dir() and
+    return sorted([p.name for p in base.iterdir() if p.is_dir() and
                    re.fullmatch(r"[a-z][a-z0-9_]*-[0-9]+",p.name) and p.name.split("-")[0] in v.STARTS], reverse=True)
 
 
@@ -48,9 +49,10 @@ def api(data):
     name = data["run"]
     if name not in runs():
         raise ValueError("Choose a run first.")
-    folder = v.RUNS/name
+    base = v.runs_root()
+    folder = base/name
     mode = name.split("-")[0]
-    if folder.resolve().parent != v.RUNS.resolve() or v.ga.linked(folder):
+    if folder.resolve().parent != base.resolve() or v.ga.linked(folder):
         raise ValueError("Invalid workspace")
     if action == "open":
         if sys.platform=="win32":
