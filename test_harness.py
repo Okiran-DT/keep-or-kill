@@ -182,7 +182,7 @@ class Harness(unittest.TestCase):
     def test_start_provenance(self):
         folder=v.new_run("repair")
         self.assertFalse(folder.with_suffix(".json").exists())
-        path=v.META/(folder.name+".json")
+        path=v.meta_path(v.RUNS,folder.name)
         meta=json.loads(path.read_bytes())
         meta["revision"]="old"
         path.write_text(json.dumps(meta))
@@ -196,10 +196,20 @@ class Harness(unittest.TestCase):
                     v.new_run("repair")
         folder=v.new_run("repair")
         self.assertFalse(any(v.RUNS.glob("*.json")))
-        self.assertTrue((v.META/(folder.name+".json")).is_file())
+        sidecar=v.meta_path(v.RUNS,folder.name)
+        self.assertTrue(sidecar.is_file())
+        first_key=v.evaluate(folder.name)["run_key"]
+        # Switching to another RUNS root with the same run ID must not overwrite metadata.
+        other_runs=self.root/"runs-b"
+        with patch.object(v, "RUNS", other_runs):
+            other=v.new_run("repair")
+            self.assertEqual(other.name, folder.name)
+            second_key=v.evaluate(other.name)["run_key"]
+            self.assertNotEqual(first_key, second_key)
+        self.assertEqual(v.evaluate(folder.name)["run_key"], first_key)
         # Legacy fallback when metadata sits beside the run folder instead of META.
         legacy = folder.with_suffix(".json")
-        shutil.move(v.META/(folder.name+".json"), legacy)
+        shutil.move(sidecar, legacy)
         self.assertEqual(v.evaluate(folder.name)["run_key"], json.loads(legacy.read_bytes())["run_key"])
 
     def test_attempt_history(self):

@@ -290,6 +290,11 @@ def runs_root():
     return base
 
 
+def meta_path(base, name):
+    scope = hashlib.sha256(os.path.normcase(str(base.resolve())).encode("utf-8")).hexdigest()[:12]
+    return META / f"{scope}-{name}.json"
+
+
 def new_run(mode):
     if mode in TIDE and not shutil.which("git"):
         raise ValueError("Install Git to create a Speedrun or Ripple workspace.")
@@ -306,7 +311,7 @@ def new_run(mode):
     prepare(mode,folder)
     META.mkdir(parents=True, exist_ok=True)
     meta=dict(start=STARTS[mode],revision=REVISION,run_key=uuid.uuid4().hex)
-    (META/(folder.name+".json")).write_text(json.dumps(meta),encoding="utf8")
+    meta_path(base,folder.name).write_text(json.dumps(meta),encoding="utf8")
     return folder
 
 
@@ -318,7 +323,7 @@ def evaluate(name):
     folder=base/name
     if not folder.is_dir() or ga.linked(folder) or folder.resolve().parent!=base.resolve():
         raise ValueError("Unknown or linked workspace")
-    sidecar=META/(name+".json")
+    sidecar=meta_path(base,name)
     if not sidecar.is_file():
         sidecar=base/(name+".json")
     meta=json.loads(sidecar.read_bytes()) if sidecar.is_file() else {}
