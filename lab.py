@@ -53,13 +53,11 @@ def diff(name, folder):
     import gauntlet as ga
     ga.check_paths(folder)
     start = T/name/"start"
-    expected = {"PROMPT.md"}
+    expected = {"PROMPT.md": T/name/"PROMPT.md"}
+    expected.update((p.relative_to(start).as_posix(), p)
+                    for p in sorted(start.rglob("*")) if p.is_file())
     changes = {}
-    for p in sorted(start.rglob("*")):
-        if not p.is_file():
-            continue
-        rel = p.relative_to(start).as_posix()
-        expected.add(rel)
+    for rel, p in expected.items():
         f = folder/rel
         if f.exists() and f.stat().st_size > 2_000_000:
             raise ValueError("Oversized file " + rel)
@@ -79,12 +77,20 @@ def diff(name, folder):
     return changes
 
 
-def grade(name, folder, emit):
+def check_run(name, folder):
     import gauntlet as ga
+    ga.check_paths(folder)
+    task = folder/"PROMPT.md"
+    source = T/name/"PROMPT.md"
+    require(task.is_file() and task.stat().st_size == source.stat().st_size
+            and task.read_bytes() == source.read_bytes(), "changed or missing PROMPT.md")
+    return check(name, folder)
+
+
+def grade(name, folder, emit):
     label = LABELS[name][0]
     try:
-        ga.check_paths(folder)
-        summary = check(name, folder)
+        summary = check_run(name, folder)
         emit(True, f"{label}  {summary}")
         return 1, 1
     except Exception as exc:
@@ -290,7 +296,7 @@ def main():
     require(re.fullmatch("[a-z]+-[0-9]+",args.item or ""),"use a run ID such as export-001")
     folder=ROOT/"runs"/args.item
     require(folder.is_dir(),"run does not exist")
-    print("PASS ",args.item,check(args.item.split("-")[0],folder))
+    print("PASS ",args.item,check_run(args.item.split("-")[0],folder))
 
 if __name__=="__main__":
     try:

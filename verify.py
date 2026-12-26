@@ -213,12 +213,12 @@ def grade(mode, candidate, seed, emit=None):
 
 
 def alternate(folder, key):
-    schema = read(folder/"release.toml")
-    if "takes.csv" not in schema:
-        raise ValueError("missing takes.csv source")
-    (folder/"release.toml").write_text(schema.replace("takes.csv", "night.csv"), encoding="utf-8")
+    # Change both input settings while preserving the public JSON contract.
+    field = "elapsed"
+    (folder/"release.toml").write_text(
+        f'[release]\nsource = "night.csv"\nduration_field = "{field}"\n', encoding="utf-8")
     value = 59999 if key == "duration_ms" else 59
-    data = f'id,title,{key},public\n07,"A & B, <East>",{value},yes\n02,Secret,0,no\n'
+    data = f'id,title,{field},public\n07,"A & B, <East>",{value},yes\n02,Secret,0,no\n'
     (folder/"night.csv").write_text(data, encoding="utf-8")
     generate(folder)
     check_json(folder/"playlist.json", [{"id":"07", "title":"A & B, <East>", key:value}])
@@ -391,7 +391,16 @@ def audit_tide(available_fn=None):
             score,total=grade(mode,folder,seed,quiet)
             if score!=total:
                 raise ValueError(mode+" reference failed")
-            (folder/"build.py").write_text("raise ValueError()")
+            key = "seconds" if mode == "speed" else "duration_ms"
+            exporter = folder/"build.py"
+            original = read(exporter)
+            hardcoded = original.replace('config["duration_field"]', repr(key))
+            if original == hardcoded:
+                raise ValueError(mode+" duration mutation did not apply")
+            exporter.write_text(hardcoded, encoding="utf-8")
+            if grade(mode,folder,seed,quiet)[0] >= total:
+                raise ValueError(mode+" accepted a hardcoded duration field")
+            exporter.write_text("raise ValueError()")
             if grade(mode,folder,seed,quiet)[0]>=total:
                 raise ValueError(mode+" missed broken exporter")
             print(f"PASS  {mode}   0/{total} to {total}/{total}   mutation checks passed")

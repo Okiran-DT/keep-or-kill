@@ -104,9 +104,23 @@ for(const svg of [single,matchup,portrait]){
  assert.ok(match);
  const [,x,y,scale]=match.map(Number);
  assert.ok(Math.abs(x+270*scale-270)<0.01);
- assert.ok(2*(y+846*scale)<1480 && 2*(x+504*scale)<=936);
- assert.ok(svg.includes("KILL"));
+ // Read bounds from the actual banner and verdict paths inside the safe-zone group.
+ const content=svg.slice(match.index);
+ const bars=[...content.matchAll(/<path d="M([\d.]+) ([\d.]+)h([\d.]+)l-[\d.]+ ([\d.]+)h-/g)];
+ assert.ok(bars.length);
+ for(const bar of bars){
+  const [,left,top,width,height]=bar.map(Number);
+  assert.ok(y+(top+height)*scale<740 && x+(left+width)*scale<=468);
+ }
+ const labels=[...content.matchAll(/<g transform="translate\(([\d.]+) ([\d.]+)\) skewX\([^)]+\)"><text [^>]+>([^<]+)<\/text>/g)];
+ assert.ok(labels.some(([, ,cy,label])=>Number(cy)>100 && label==="KILL"));
+ for(const [,cx,cy] of labels){
+  assert.ok(y+Number(cy)*scale<740 && x+Number(cx)*scale<=468);
+ }
 }
+assert.match(matchup,/>A WINS<\/text>/);
+const passing=render('result.checks[2].passed=true;draw()');
+assert.match(passing,/<text data-fit="388" [^>]*>KEEP<\/text>/);
 const youtube=render('cmpFmt="yt";drawCompare()');
 const feed=render('cmpFmt="x";drawCompare()');
 assert.notEqual(youtube,feed);

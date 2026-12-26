@@ -105,7 +105,9 @@ def api(data):
         for p in seed.iterdir():
             expected.add(p.name)
             f = folder/p.name
-            if f.resolve().parent != folder.resolve() or v.ga.linked(f) or (f.exists() and f.stat().st_size>1000000):
+            if not os.path.lexists(f):
+                continue  # Missing files appear as deletions in the diff below.
+            if v.ga.linked(f) or not f.is_file() or f.resolve().parent != folder.resolve() or f.stat().st_size>1000000:
                 raise ValueError("Unexpected workspace file " + p.name)
         changes = {}
         for p in sorted(seed.iterdir()):

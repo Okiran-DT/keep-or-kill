@@ -132,7 +132,12 @@ class Harness(unittest.TestCase):
                             dest.writestr("xl/sharedStrings.xml",ET.tostring(shared))
                         data=ET.tostring(root)
                     dest.writestr(name,data)
-            self.assertEqual(ga.office_values(key,out.getvalue()),ga.office_values(key,raw))
+            with self.subTest(storage=kind):
+                self.assertEqual(ga.office_values(key,out.getvalue()), {
+                    "A1":"id", "B1":"name", "C1":"cents",
+                    "A2":"01", "B2":"Beacon Mug", "C2":2300,
+                    "A3":"02", "B3":"Jetty, Pin", "C3":750,
+                })
 
     def test_repair_and_files(self):
         folder=v.new_run("repair")
@@ -347,6 +352,29 @@ class Harness(unittest.TestCase):
             self.assertFalse(cat["analytics"]["available"])
             self.assertEqual(cat["analytics"]["missing_tools"], ["pyarrow", "duckdb"])
 
+    def test_lab_prompt_integrity(self):
+        folder=v.new_run("captions")
+        target=v.lab.CASES["captions"][0]
+        shutil.copyfile(v.lab.S/target,folder/target)
+        prompt=folder/"PROMPT.md"
+        (folder/"notes.txt").write_text("manual review")
+        self.assertEqual(v.evaluate(folder.name)["verdict"],"KEEP")
+        for change in ("edited","deleted"):
+            with self.subTest(change=change):
+                if change=="edited":
+                    prompt.write_text("different instructions")
+                else:
+                    prompt.unlink()
+                diff=dashboard.api(dict(action="diff",run=folder.name))
+                self.assertIn("-# captions",diff["PROMPT.md"])
+                self.assertEqual(v.evaluate(folder.name)["verdict"],"KILL")
+
+    def test_decoder_error(self):
+        for error,message in [(b"  ","ffmpeg failed"),(b"first\nlast","last")]:
+            with patch.object(subprocess,"run",return_value=subprocess.CompletedProcess([],1,stderr=error)):
+                with self.assertRaisesRegex(ValueError,"^"+message+"$"):
+                    ga._ffmpeg_decode(self.root/"invalid")
+
     def test_selected_run_lookup(self):
         folder = v.new_run("repair")
         (v.RUNS/"Repair-998").mkdir()
@@ -427,6 +455,11 @@ class Harness(unittest.TestCase):
             self.assertEqual(result["score"],0)
             self.assertEqual([c["label"] for c in result["checks"]],entry["labels"])
             saved_name,saved_result=name,result
+        for mode in ("speed","ripple"):
+            if init_data["challenges"][mode]["available"]:
+                name=api("new",mode=mode)
+                (v.RUNS/name/"playlist.json").unlink()
+                self.assertIn("-[",api("diff",run=name)["playlist.json"])
         payload=dict(run=saved_name,ticket=saved_result["ticket"],model="QA",fixes=0,seconds=2)
         api("save",**payload)
         self.assertEqual(api("board")[0]["Run"],saved_name)

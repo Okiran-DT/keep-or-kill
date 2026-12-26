@@ -213,7 +213,7 @@ Use a new conversation and fresh copy per attempt. Keep the model settings, tool
 |---|---|---|---:|---:|---|
 | | | | | | |
 
-**Scope and safety.** Checks execute candidate Python and JavaScript with your account permissions. Review edits first and isolate untrusted agents in a disposable environment. Folder selection alone provides no security boundary. Checks compare original inputs and specific outputs. Inspect extra files manually. HTML and captions use strict text comparisons with limited normalization. The clock uses a mock DOM. Media comparisons use tolerances. Inspect browser appearance and listen to playback separately. This small public suite is intended for demos and can be gamed by reading the answers.
+**Scope and safety.** Checks execute candidate Python and JavaScript with your account permissions. Review edits first and isolate untrusted agents in a disposable environment. Folder selection alone provides no security boundary. Checks compare original inputs and specific outputs. Lab repairs must also preserve the supplied PROMPT.md. Inspect extra files manually. HTML and captions use strict text comparisons with limited normalization. The clock uses a mock DOM. Media comparisons use tolerances. Inspect browser appearance and listen to playback separately. This small public suite is intended for demos and can be gamed by reading the answers.
 
 ## Simple conversion practice
 

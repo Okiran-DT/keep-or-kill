@@ -603,7 +603,8 @@ def _ffmpeg_decode(path, *args):
     proc = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-t", "3", *args, "pipe:1"],
                           capture_output=True, timeout=15)
     if proc.returncode:
-        raise ValueError(proc.stderr.decode(errors="replace").strip().splitlines()[-1][:120] or "ffmpeg failed")
+        lines = proc.stderr.decode(errors="replace").strip().splitlines()
+        raise ValueError(lines[-1][:120] if lines else "ffmpeg failed")
     return proc.stdout
 
 
