@@ -625,7 +625,7 @@ def _audio_profile(path):
     return rms, zcr(samples[1000:half-1000]), zcr(samples[half+1000:-1000])
 
 
-def verify_media(key, p):
+def verify_media(key, p, *, references=None):
     if key in MEDIA_IMG_SPECS:
         from PIL import Image
         fmt, size, req_mode, max_mae = MEDIA_IMG_SPECS[key]
@@ -660,7 +660,11 @@ def verify_media(key, p):
         raise ValueError("Expected a QuickTime MOV container")
     if key in MEDIA_AUDIO or key in MEDIA_VIDEO:
         rms_a, z1_a, z2_a = _audio_profile(p)
-        rms_b, z1_b, z2_b = _audio_profile(LIB/"audio/shop.wav")
+        if references is None:
+            references = {}
+        if "audio" not in references:
+            references["audio"] = _audio_profile(LIB/"audio/shop.wav")
+        _, z1_b, z2_b = references["audio"]
         if sum(rms_a) / len(rms_a) < 500:
             raise ValueError("audio is silent or too quiet")
         if abs(z1_a - z1_b) > 0.05 or abs(z2_a - z2_b) > 0.05 or z2_a <= z1_a:
@@ -675,8 +679,11 @@ def verify_media(key, p):
         compare((v.get("width"), v.get("height")), (640, 360), "resolution")
         if not any(s.get("codec_type") == "audio" for s in streams):
             raise ValueError("missing audio stream")
-        a = _ffmpeg_decode(p, "-an", "-vf", "fps=24,scale=32:18", "-pix_fmt", "gray", "-f", "rawvideo")
-        b = _ffmpeg_decode(LIB/"video/shop.mp4", "-an", "-vf", "fps=24,scale=32:18", "-pix_fmt", "gray", "-f", "rawvideo")
+        args = ("-an", "-vf", "fps=24,scale=32:18", "-pix_fmt", "gray", "-f", "rawvideo")
+        a = _ffmpeg_decode(p, *args)
+        if "video" not in references:
+            references["video"] = _ffmpeg_decode(LIB/"video/shop.mp4", *args)
+        b = references["video"]
         n = min(len(a), len(b))
         if n == 0 or abs(len(a) - len(b)) > len(b) * 0.15:
             raise ValueError("video duration mismatch")
@@ -722,7 +729,7 @@ def verify_analytics(key, p):
     raise ValueError("Unknown analytics file " + key)
 
 
-def verify_file(mode, key, folder):
+def verify_file(mode, key, folder, *, references=None):
     p=folder/key
     limit = 5_000_000 if key in BINARY_KEYS else 2_000_000
     if not p.is_file() or p.stat().st_size>limit:
@@ -732,7 +739,7 @@ def verify_file(mode, key, folder):
             raise ValueError("Recovered bytes differ from manifest")
         return True
     if mode == "media_pack":
-        return verify_media(key, p)
+        return verify_media(key, p, references=references)
     if mode == "analytics":
         return verify_analytics(key, p)
     if key==DB:
@@ -796,13 +803,15 @@ def grade(mode,folder,emit):
             expected = recovery_bytes(key) if mode=="recover" else (LIB/key).read_bytes()
             if not (folder/key).is_file() or (folder/key).stat().st_size!=len(expected) or (folder/key).read_bytes()!=expected:
                 issues.append("changed input "+key)
+    # All formats share two masters. Decode each on demand for this grade only.
+    references = {}
     passed=0
     for label,keys in groups.items():
         errors=issues.copy()
         if not errors:
             for key in keys:
                 try:
-                    if not verify_file(mode,key,folder):
+                    if not verify_file(mode,key,folder,references=references):
                         errors.append(key)
                 except Exception as exc:
                     reason = "missing "+Path(exc.filename).name if isinstance(exc,FileNotFoundError) else str(exc)

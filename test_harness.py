@@ -69,6 +69,24 @@ class Harness(unittest.TestCase):
                 v.new_run("speed")
             self.assertFalse(v.RUNS.exists())
 
+    def test_media_reference_lifetime(self):
+        ga.start("media_pack", self.root)
+        for key in ga.MEDIA_VIDEO:
+            shutil.copyfile(ga.LIB/key, self.root/key)
+        probe = subprocess.CompletedProcess([], 0, json.dumps({
+            "format": {"format_name": "mov,avi,webm,matroska", "tags": {"major_brand": "qt"}},
+            "streams": [{"codec_type": "video", "width": 640, "height": 360},
+                        {"codec_type": "audio"}]}))
+        with patch.object(ga.subprocess, "run", return_value=probe), \
+             patch.object(ga, "_audio_profile", return_value=([800], .1, .2)) as audio, \
+             patch.object(ga, "_ffmpeg_decode", return_value=b"frame") as video:
+            for _ in range(2):
+                self.assertEqual(ga.grade("media_pack", self.root, lambda *_: None), (1, 4))
+                for decoder,master in [(audio,"audio/shop.wav"), (video,"video/shop.mp4")]:
+                    paths = [c.args[0] for c in decoder.call_args_list]
+                    self.assertCountEqual(paths, [ga.LIB/master] + [self.root/k for k in ga.MEDIA_VIDEO])
+                    decoder.reset_mock()
+
     @unittest.skipUnless(v.has_tools(["ffmpeg"]), "Needs FFmpeg")
     def test_renamed_media(self):
         for original,ext in [("audio/shop.wav","mp3"),("video/shop.mp4","mov"),("video/shop.mp4","m4a")]:
