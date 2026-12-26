@@ -30,7 +30,28 @@ jobs:
           sudo apt-get install -y ffmpeg
           python -m pip install pillow pyarrow duckdb
           python -c "import verify as v; assert all(c['available'] for c in v.catalog().values())"
-      - run: python -m unittest discover -v
-      - run: python verify.py audit
+      - name: Run unit tests and fixture audit in parallel
+        shell: python
+        run: |
+          from concurrent.futures import ThreadPoolExecutor
+          import subprocess
+          import sys
+
+          def check(args):
+              return subprocess.run([sys.executable, *args], stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True)
+
+          commands = [["-m", "unittest", "discover", "-v"], ["verify.py", "audit"]]
+          failed = False
+          with ThreadPoolExecutor(max_workers=2) as pool:
+              for result in pool.map(check, commands):
+                  label = "python " + " ".join(result.args[1:])
+                  print(f"::group::{label} (exit {result.returncode})")
+                  print(result.stdout)
+                  print("::endgroup::")
+                  if result.returncode:
+                      print(f"::error::{label} failed")
+                      failed = True
+          sys.exit(failed)
       - run: node --check studio/app.js
       - run: node test_scorecard.js
