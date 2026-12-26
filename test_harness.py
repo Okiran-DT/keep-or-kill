@@ -246,37 +246,52 @@ class Harness(unittest.TestCase):
 
     def test_cli(self):
         repo=self.root/"repo"
-        ext_runs=self.root/"ext-runs"
+        ext_runs=v.RUNS
         repo.mkdir()
         for name in ("verify.py","scores.py","gauntlet.py","lab.py","baseline.json","speed.md","ripple.md"):
             shutil.copy(v.ROOT/name,repo)
         shutil.copytree(ga.LIB,repo/"library")
         shutil.copytree(v.ROOT/"tests",repo/"tests")
         shutil.copytree(v.ROOT/"samples",repo/"samples")
-        def cli(*args,code=0,runs_dir=ext_runs):
+        # Use fresh processes for workspace isolation and the full grade/save lifecycle.
+        def process(*args,code=0,runs_dir=ext_runs):
             env=dict(os.environ, KEEP_OR_KILL_RUNS=str(runs_dir))
             proc=subprocess.run([sys.executable,"verify.py",*args,"--json"],cwd=repo,env=env,capture_output=True)
             self.assertEqual(proc.returncode,code,proc.stderr+proc.stdout)
             return json.loads(proc.stdout)
+
+        # Exercise the real CLI parser and JSON output without importing the grader again.
+        def cli(*args,code=0):
+            out=io.StringIO()
+            with (patch.object(sys,"argv",["verify.py",*args,"--json"]),
+                  patch.object(sys,"stdout",out),
+                  patch.object(v,"META",repo/".run-meta"),
+                  patch.object(scores,"BOARD",repo/"leaderboard.csv")):
+                status=v.main()
+            self.assertEqual(status,code,out.getvalue())
+            return json.loads(out.getvalue())
+
         listing=cli("list")
         self.assertEqual(listing["challenges"],v.catalog())
         self.assertIn("megagauntlet",listing["challenges"])
         self.assertIn("export",listing["challenges"])
-        self.assertIn("error",cli("new",code=2))
-        self.assertIn("outside the repository",cli("new","repair",code=2,runs_dir=repo/"runs")["error"])
-        created=cli("new","repair")
+        self.assertIn("choose a challenge",cli("new",code=2)["error"])
+        self.assertIn("outside the repository",process("new","repair",code=2,runs_dir=repo/"runs")["error"])
+        created=process("new","repair")
         run=created["run"]
         ws=Path(created["workspace"])
         self.assertEqual(ws.resolve(),(ext_runs/run).resolve())
         self.assertFalse(ws.resolve().is_relative_to(repo.resolve()))
-        self.assertIn("error",cli(run,"--model","QA",code=2))
-        self.assertEqual(cli(run,code=1)["verdict"],"KILL")
-        cli(run,"--model","=bad","--seconds","4","--fixes","0",code=2)
+        self.assertIn("logging requires",cli(run,"--model","QA",code=2)["error"])
+        self.assertEqual(process(run,code=1)["verdict"],"KILL")
+        rejected=cli(run,"--model","=bad","--seconds","4","--fixes","0",code=2)
+        self.assertIn("without a leading",rejected["error"])
         self.assertFalse((repo/"leaderboard.csv").exists())
         shutil.copy(ga.LIB/ga.JSON,ws/ga.JSON)
-        data=cli(run,"--model","QA","--seconds","8","--fixes","0","--tool","Test","--plan","Free")
+        data=process(run,"--model","QA","--seconds","8","--fixes","0","--tool","Test","--plan","Free")
         self.assertTrue(data["checks"][0]["passed"])
         self.assertEqual(data["saved"]["Plan"],"Free")
+        self.assertTrue((repo/"leaderboard.csv").is_file())
 
     def test_gltf_exporter_metadata_and_geometry(self):
         key="model/flag.gltf"
