@@ -6,6 +6,10 @@
 
 **26 timed challenges · 6 difficulty levels · 135 sample files**
 
+**Filming baseline** · [Download v1.0.0](https://github.com/Okiran-DT/keep-or-kill/releases/download/v1.0.0/Keep-or-Kill-Studio-v1.0.0.zip) · [Source](https://github.com/Okiran-DT/keep-or-kill/tree/v1.0.0)
+
+Extract this version into its own folder and launch Studio there for every official comparison. Start a fresh run for each model. Keep the challenge, starting commit, grader revision and follow-up rules the same. Label the recording **Keep or Kill v1.0.0**. The grader revision starts with `e1db3d389a4a`.
+
 Run the same task against different agents, time the first submission and reveal each check on camera. Full marks earn **KEEP**. A missed check earns **KILL**. Pure-Python challenges run locally with Python 3.11+ (plus Git for Speedrun/Ripple); optional media, Node, and analytics challenges auto-enable when their tools are installed.
 
 ![Keep or Kill Studio showing an illustrative 6 of 7 Gauntlet result](docs/Studio.png)
