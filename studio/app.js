@@ -232,6 +232,22 @@ function cmpVerdictSummary(a,b){
 let ranked=false,selectedRuns=[];
 const modelKey=r=>r.Model.trim().toLowerCase();
 const cohortKey=r=>JSON.stringify([r.Challenge,r["Start Commit"],r.Revision,parseScore(r).total]);
+function firstCompatibleIndex(pool){
+ if(pool.length<2)return -1;
+ if(compatible(pool[0],pool[1]))return 0;
+ const earliest=new Map();
+ let best=-1;
+ // A later row can complete a pair whose first contender is earlier.
+ for(let i=0;i<pool.length;i++){
+  const key=cohortKey(pool[i]),first=earliest.get(key);
+  if(first===undefined)earliest.set(key,i);
+  else if(pool[first]["Run key"]!==pool[i]["Run key"]&&(best<0||first<best)){
+   best=first;
+   if(best===0)break;
+  }
+ }
+ return best;
+}
 function canAdd(rows,r){
  return rows.length<6&&validScore(r)&&rows.every(other=>compatible(r,other)&&modelKey(other)!==modelKey(r));
 }
@@ -452,7 +468,7 @@ function syncCompareContenders({swap=false,reset=false}={}){
  }
  fill(sa,pa,()=>true);
  if(!pa||previous(sa)!==pa){
-  const first=pool.findIndex(a=>pool.some(b=>compatible(a,b)));
+  const first=firstCompatibleIndex(pool);
   if(first>=0)sa.value=String(first);
  }
  fill(sb,pb,b=>compatible(pool[sa.value],b));

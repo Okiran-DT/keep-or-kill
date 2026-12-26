@@ -13,8 +13,28 @@ const a={Model:"A",Run:"speed-001",Challenge:"speed",Revision:"current","Start C
 const b={...a,Model:"B",Run:"speed-002","Run key":"two","Time (s)":"10"};
 const fail={...b,"Checks Passed":"2/3",Verdict:"KILL"};
 assert.ok(validScore(a)&&validScore(fail)&&compatible(a,b));
+const {firstCompatibleIndex}=context;
+const retry={...a,Model:"Different tool",Attempt:"Assisted"};
+const old={...a,Revision:"old"};
+const oldPair={...b,Revision:"old"};
+assert.equal(firstCompatibleIndex([]),-1);
+assert.equal(firstCompatibleIndex([a]),-1);
+assert.equal(firstCompatibleIndex([a,retry]),-1);
+assert.equal(firstCompatibleIndex([a,{...b,Model:a.Model}]),0);
+assert.equal(firstCompatibleIndex([a,old,oldPair,b]),0);
+assert.equal(firstCompatibleIndex([a,old,retry,oldPair]),1);
+// With no match the previous nested search read every revision for every row.
+let reads=0;
+const unmatched=Array.from({length:500},(_,i)=>({
+ ...a,"Run key":String(i),get Revision(){reads++;return String(i)}
+}));
+assert.equal(firstCompatibleIndex(unmatched),-1);
+assert.ok(reads<unmatched.length*4);
 for(const change of [{"Run key":"one"},{Revision:"old"},{"Start Commit":"other"},
- {Challenge:"repair"},{"Checks Passed":"1/1"}])assert.ok(!compatible(a,{...b,...change}));
+ {Challenge:"repair"},{"Checks Passed":"1/1"}]){
+ assert.ok(!compatible(a,{...b,...change}));
+ assert.equal(firstCompatibleIndex([a,{...b,...change}]),-1);
+}
 for(const change of [{"Time (s)":"NaN"},{"Checks Passed":"4/3"},{"Checks Passed":"2/3"},
  {"Checks Passed":"3/9999999"},{"Start Commit":"untracked"}])assert.ok(!validScore({...a,...change}));
 assert.equal(summary(a,b).headline,"B WINS");
