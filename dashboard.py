@@ -25,12 +25,16 @@ ASSETS = {"/": ("index.html","text/html"), "/app.js": ("app.js","text/javascript
           "/style.css": ("style.css","text/css")}
 
 
+def valid_run_name(name):
+    return (isinstance(name, str) and re.fullmatch(r"[a-z][a-z0-9_]*-[0-9]+", name)
+            and name.partition("-")[0] in v.STARTS)
+
+
 def runs():
     base = v.runs_root()
     if not base.exists():
         return []
-    return sorted([p.name for p in base.iterdir() if p.is_dir() and
-                   re.fullmatch(r"[a-z][a-z0-9_]*-[0-9]+",p.name) and p.name.split("-")[0] in v.STARTS], reverse=True)
+    return sorted((p.name for p in base.iterdir() if valid_run_name(p.name) and p.is_dir()), reverse=True)
 
 
 def api(data):
@@ -47,13 +51,23 @@ def api(data):
             raise ValueError("Unknown challenge")
         return v.new_run(data["mode"]).name
     name = data["run"]
-    if name not in runs():
+    if not valid_run_name(name):
         raise ValueError("Choose a run first.")
     base = v.runs_root()
     folder = base/name
     mode = name.split("-")[0]
-    if folder.resolve().parent != base.resolve() or v.ga.linked(folder):
+    if not folder.is_dir():
+        raise ValueError("Choose a run first.")
+    if v.ga.linked(folder):
         raise ValueError("Invalid workspace")
+    resolved = folder.resolve(strict=True)
+    if resolved.parent != base.resolve() or resolved.name != name:
+        raise ValueError("Invalid workspace")
+    # POSIX realpath can preserve the requested spelling on case-insensitive volumes.
+    if os.name != "nt" and (base/name.upper()).exists():
+        with os.scandir(base) as entries:
+            if not any(entry.name == name for entry in entries):
+                raise ValueError("Invalid workspace")
     if action == "open":
         if sys.platform=="win32":
             os.startfile(str(folder))

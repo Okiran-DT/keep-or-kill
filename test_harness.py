@@ -158,6 +158,9 @@ class Harness(unittest.TestCase):
             alias.symlink_to(v.RUNS,target_is_directory=True)
         except OSError:
             self.skipTest("Cannot create a symlink here")
+        (v.RUNS/"repair-999").symlink_to(folder,target_is_directory=True)
+        with self.assertRaises(ValueError):
+            dashboard.api(dict(action="path",run="repair-999"))
         ga.check_paths(alias/folder.name)
         self.assertFalse(any(ga.diff("repair",alias/folder.name).values()))
         (folder/"escape").symlink_to(self.root,target_is_directory=True)
@@ -174,6 +177,9 @@ class Harness(unittest.TestCase):
             _winapi.CreateJunction(str(v.RUNS),str(alias))
         except OSError:
             self.skipTest("Cannot create a junction here")
+        _winapi.CreateJunction(str(folder),str(v.RUNS/"repair-999"))
+        with self.assertRaises(ValueError):
+            dashboard.api(dict(action="path",run="repair-999"))
         ga.check_paths(alias/folder.name)
         self.assertFalse(any(ga.diff("repair",alias/folder.name).values()))
         _winapi.CreateJunction(str(self.root),str(folder/"redirect"))
@@ -325,6 +331,18 @@ class Harness(unittest.TestCase):
             cat = v.catalog()
             self.assertFalse(cat["analytics"]["available"])
             self.assertEqual(cat["analytics"]["missing_tools"], ["pyarrow", "duckdb"])
+
+    def test_selected_run_lookup(self):
+        folder = v.new_run("repair")
+        (v.RUNS/"Repair-998").mkdir()
+        (v.RUNS/"unknown-123").mkdir()
+        (v.RUNS/"repair-997").touch()
+        with patch.object(dashboard, "runs", side_effect=AssertionError("Listed all runs")):
+            self.assertEqual(dashboard.api(dict(action="path", run=folder.name)), str(folder))
+            for name in (None, "../runs/"+folder.name, folder.name.upper(), "repair-998",
+                         "unknown-123", "repair-997", "repair-996", folder.name+"/."):
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    dashboard.api(dict(action="path", run=name))
 
     def test_open_folder(self):
         name=v.new_run("repair").name
